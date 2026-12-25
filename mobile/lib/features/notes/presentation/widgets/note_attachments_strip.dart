@@ -13,6 +13,7 @@ import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/l10n.dart';
+import '../../data/repository/attachment_file_provider.dart';
 import '../../data/repository/note_attachments_repository.dart';
 import '../../domain/note_attachment.dart';
 import '../note_labels.dart';
@@ -24,6 +25,7 @@ import 'note_surface.dart';
 import 'pdf_markup_viewer.dart';
 import 'picture_tile.dart';
 import 'picture_viewer.dart';
+import 'spen_canvas_screen.dart';
 
 class NoteAttachmentsStrip extends ConsumerStatefulWidget {
   const NoteAttachmentsStrip({
@@ -106,8 +108,33 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
     }
   }
 
-  void _open(List<NoteAttachment> pictures, NoteAttachment picture) {
+  Future<void> _open(List<NoteAttachment> pictures, NoteAttachment picture) async {
     Haptics.light();
+    if (widget.canEdit && picture.originalFilename.startsWith('paper_note_')) {
+      final localPath = await ref.read(
+        attachmentFileProvider(attachmentFileKeyOf(picture)).future,
+      );
+      if (localPath != null && mounted) {
+        final edited = await showSpenCanvasScreen(
+          context,
+          backgroundFilePath: localPath,
+          title: 'Paper Note',
+        );
+        if (edited != null && mounted) {
+          await ref
+              .read(noteAttachmentsRepositoryProvider)
+              .replaceAttachment(
+                widget.noteId,
+                picture.id,
+                edited,
+                'image/png',
+                picture.originalFilename,
+              );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     showPictureViewer(
       context,
       noteId: widget.noteId,

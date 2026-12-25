@@ -491,13 +491,27 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
       child: isTwoPane
           ? Row(
               children: [
-                Expanded(flex: 45, child: listPane),
+                AppDrawer(
+                  embedded: true,
+                  onClose: () {},
+                  onOpenSettings: _openSettings,
+                  onOpenList: () {
+                    if (_searching) _endSearch();
+                  },
+                ),
+                Expanded(
+                  flex: 44,
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: _onScroll,
+                    child: page,
+                  ),
+                ),
                 Container(
                   width: hingeWidth,
                   color: context.anchor.appText.withValues(alpha: 0.08),
                 ),
                 Expanded(
-                  flex: 55,
+                  flex: 56,
                   child: (_selectedNote != null || _creatingInPane)
                       ? NoteEditScreen(
                           key: ValueKey(

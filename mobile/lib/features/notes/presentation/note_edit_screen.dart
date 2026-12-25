@@ -29,6 +29,7 @@ import '../../settings/presentation/editor_preferences_controller.dart';
 import '../../tags/domain/tag.dart';
 import '../../tags/presentation/tags_controller.dart';
 import '../../tags/presentation/widgets/tag_sheets.dart';
+import '../data/repository/attachment_file_provider.dart';
 import '../data/repository/note_attachments_repository.dart';
 import '../data/repository/note_shares_repository.dart';
 import '../data/repository/notes_repository.dart';
@@ -190,6 +191,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   /// Set until the start a widget asked for has run.
   late bool _isStartPending =
       widget.start != NoteStart.text || widget.addsChecklistItem;
+  bool _checkedPaperAutoOpen = false;
 
   /// Applies the widget's pending ticks first: a started draft refuses
   /// outside changes.
@@ -275,11 +277,47 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     if (!mounted) return;
     setState(() {});
     unawaited(_startWhenLoaded());
+    unawaited(_maybeAutoOpenPaperNote());
     final route = NoteMorphRoute.of(context);
     if (route == null) return;
     route.backgroundId = _draft.background;
     if (_draft.note?.id case final id?) route.noteId.value = id;
     NoteMorphRoute.refreshOf(context);
+  }
+
+  Future<void> _maybeAutoOpenPaperNote() async {
+    if (_checkedPaperAutoOpen || !_draft.isLoaded || _isReadOnly) return;
+    final note = _draft.note;
+    if (note == null || widget.start != NoteStart.text) {
+      _checkedPaperAutoOpen = true;
+      return;
+    }
+    _checkedPaperAutoOpen = true;
+    final repo = ref.read(noteAttachmentsRepositoryProvider);
+    final attachments = await repo.watchAttachments(note.id).first;
+    final paper = attachments.where(
+      (a) => a.isImage && a.originalFilename.startsWith('paper_note_'),
+    );
+    if (paper.isEmpty || !mounted) return;
+    final target = paper.first;
+    final localPath = await ref.read(
+      attachmentFileProvider(attachmentFileKeyOf(target)).future,
+    );
+    if (localPath == null || !mounted) return;
+    final editedPath = await showSpenCanvasScreen(
+      context,
+      backgroundFilePath: localPath,
+      title: 'Paper Note',
+    );
+    if (editedPath != null && mounted) {
+      await repo.replaceAttachment(
+        note.id,
+        target.id,
+        editedPath,
+        'image/png',
+        target.originalFilename,
+      );
+    }
   }
 
   void _focusChanged() {
@@ -321,11 +359,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       context.pop();
     } else {
       _draft.leave();
-      if (context.isCupertino) {
-        context.go(AppRoutes.home);
-      } else {
-        SystemNavigator.pop();
-      }
+      context.go(AppRoutes.home);
     }
   }
 

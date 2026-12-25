@@ -31,13 +31,16 @@ class AppDrawer extends ConsumerStatefulWidget {
     required this.onClose,
     required this.onOpenSettings,
     required this.onOpenList,
+    this.embedded = false,
   });
 
   final VoidCallback onClose;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenList;
+  final bool embedded;
 
   static const double width = 316; // off-scale: drawer
+  static const double embeddedWidth = 200;
 
   @override
   ConsumerState<AppDrawer> createState() => _AppDrawerState();
@@ -97,13 +100,23 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     return Material(
       type: MaterialType.transparency,
       child: Container(
-        width: AppDrawer.width + sides.left,
+        width: (widget.embedded ? AppDrawer.embeddedWidth : AppDrawer.width) +
+            sides.left,
         decoration: BoxDecoration(
           color: colors.appSidebar,
-          borderRadius: const BorderRadius.horizontal(
-            right: Radius.circular(AnchorTokens.radius4xl),
-          ),
-          boxShadow: colors.shadowDialog,
+          borderRadius: widget.embedded
+              ? null
+              : const BorderRadius.horizontal(
+                  right: Radius.circular(AnchorTokens.radius4xl),
+                ),
+          border: widget.embedded
+              ? Border(
+                  right: BorderSide(
+                    color: colors.appText.withValues(alpha: 0.08),
+                  ),
+                )
+              : null,
+          boxShadow: widget.embedded ? null : colors.shadowDialog,
         ),
         padding: EdgeInsets.fromLTRB(
           8 + sides.left,

@@ -25,18 +25,16 @@ class _InkStroke {
   _InkStroke({
     required this.color,
     required this.baseWidth,
-    required this.isEraser,
     required List<_InkPoint> points,
   }) : points = List.of(points);
 
   final Color color;
   final double baseWidth;
-  final bool isEraser;
   final List<_InkPoint> points;
 }
 
 /// Opens the S-Pen paper / markup canvas and returns the saved PNG file path,
-/// or `null` if discarded.
+/// or `null` if nothing was changed.
 Future<String?> showSpenCanvasScreen(
   BuildContext context, {
   Uint8List? backgroundBytes,
@@ -81,20 +79,26 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
 
   final List<_InkStroke> _strokes = [];
   final List<_InkStroke> _redoStack = [];
+  final TransformationController _transform = TransformationController();
   _InkStroke? _activeStroke;
   int? _activePointer;
   bool _isErasingGesture = false;
+  bool _stylusActive = false;
   Offset? _eraserPos;
 
   Color _selectedColor = _penColors.first.color;
   double _selectedWidth = _penWidths[1];
   bool _isEraser = false;
-  bool _stylusOnly = false;
+  bool _stylusOnly = true;
   PaperStyle _paperStyle = PaperStyle.ruled;
+  bool _hasChanges = false;
 
   ui.Image? _backgroundImage;
   bool _saving = false;
-  Size _canvasSize = const Size(1200, 1600);
+  int _pageCount = 1;
+  double _pageWidth = 800;
+  double _pageHeight = 1100;
+  bool _initializedSize = false;
 
   bool get _isMarkup =>
       widget.backgroundBytes != null || widget.backgroundFilePath != null;
@@ -109,6 +113,7 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
 
   @override
   void dispose() {
+    _transform.dispose();
     _backgroundImage?.dispose();
     super.dispose();
   }
@@ -124,35 +129,38 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
       final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
       if (mounted) {
-        setState(() => _backgroundImage = frame.image);
+        setState(() {
+          _backgroundImage = frame.image;
+          // If reopening a multi-page paper note, preserve its tall aspect ratio.
+          if (!_isPaperMarkupSizeLocked &&
+              frame.image.height > frame.image.width * 1.5 &&
+              _pageWidth > 0) {
+            final ratio = frame.image.height / frame.image.width;
+            final pages = (ratio / (_pageHeight / _pageWidth)).round().clamp(
+              1,
+              10,
+            );
+            _pageCount = pages;
+            _pageHeight = (_pageWidth * ratio) / pages;
+          }
+        });
       } else {
         frame.image.dispose();
       }
     } catch (_) {}
   }
 
-  bool _acceptsPointer(PointerEvent event) {
-    final kind = event.kind;
-    if (kind == PointerDeviceKind.stylus ||
-        kind == PointerDeviceKind.invertedStylus) {
-      return true;
-    }
-    if (_stylusOnly) return false;
-    return kind == PointerDeviceKind.touch || kind == PointerDeviceKind.mouse;
-  }
+  bool get _isPaperMarkupSizeLocked => false;
 
-  double _pressureOf(PointerEvent event) {
-    if (event.kind != PointerDeviceKind.stylus &&
-        event.kind != PointerDeviceKind.invertedStylus) {
-      return 0.65;
-    }
-    if (event.pressureMax > event.pressureMin) {
-      final norm =
-          (event.pressure - event.pressureMin) /
-          (event.pressureMax - event.pressureMin);
-      return norm.clamp(0.25, 1.4);
-    }
-    return 0.7;
+  bool _isStylus(PointerEvent event) =>
+      event.kind == PointerDeviceKind.stylus ||
+      event.kind == PointerDeviceKind.invertedStylus;
+
+  bool _acceptsDrawPointer(PointerEvent event) {
+    if (_isStylus(event)) return true;
+    if (_stylusOnly) return false;
+    return event.kind == PointerDeviceKind.touch ||
+        event.kind == PointerDeviceKind.mouse;
   }
 
   bool _isStylusButtonErase(PointerEvent event) {
@@ -163,6 +171,17 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
           0;
     }
     return false;
+  }
+
+  double _pressureOf(PointerEvent event) {
+    if (!_isStylus(event)) return 0.65;
+    if (event.pressureMax > event.pressureMin) {
+      final norm =
+          (event.pressure - event.pressureMin) /
+          (event.pressureMax - event.pressureMin);
+      return norm.clamp(0.25, 1.4);
+    }
+    return 0.7;
   }
 
   double _distToSegmentSq(Offset p, Offset a, Offset b) {
@@ -203,13 +222,17 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
     }
     if (hit.isEmpty) return;
     Haptics.selection();
+    _hasChanges = true;
     _strokes.removeWhere(hit.contains);
     _redoStack.addAll(hit);
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    if (!_acceptsPointer(event) || _activePointer != null) return;
+    if (!_acceptsDrawPointer(event) || _activePointer != null) return;
     _activePointer = event.pointer;
+    if (_isStylus(event) && !_stylusActive) {
+      setState(() => _stylusActive = true);
+    }
     final useEraser = _isEraser || _isStylusButtonErase(event);
     _isErasingGesture = useEraser;
     if (useEraser) {
@@ -220,11 +243,11 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
       return;
     }
     setState(() {
+      _hasChanges = true;
       _redoStack.clear();
       _activeStroke = _InkStroke(
         color: _selectedColor,
         baseWidth: _selectedWidth,
-        isEraser: false,
         points: [_InkPoint(event.localPosition, _pressureOf(event))],
       );
     });
@@ -266,17 +289,11 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
     final wasErasing = _isErasingGesture;
     _isErasingGesture = false;
     final stroke = _activeStroke;
-    if (wasErasing || stroke == null) {
-      setState(() {
-        _activeStroke = null;
-        _eraserPos = null;
-      });
-      return;
-    }
     setState(() {
+      _stylusActive = false;
       _activeStroke = null;
       _eraserPos = null;
-      if (stroke.points.isNotEmpty) {
+      if (!wasErasing && stroke != null && stroke.points.isNotEmpty) {
         _strokes.add(stroke);
       }
     });
@@ -285,39 +302,72 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
   void _undo() {
     if (_strokes.isEmpty) return;
     Haptics.selection();
-    setState(() => _redoStack.add(_strokes.removeLast()));
+    setState(() {
+      _hasChanges = true;
+      _redoStack.add(_strokes.removeLast());
+    });
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
     Haptics.selection();
-    setState(() => _strokes.add(_redoStack.removeLast()));
+    setState(() {
+      _hasChanges = true;
+      _strokes.add(_redoStack.removeLast());
+    });
   }
 
   void _clear() {
     if (_strokes.isEmpty) return;
     Haptics.medium();
     setState(() {
+      _hasChanges = true;
       _redoStack.addAll(_strokes.reversed);
       _strokes.clear();
     });
+  }
+
+  void _addPage() {
+    Haptics.light();
+    setState(() {
+      _hasChanges = true;
+      _pageCount++;
+    });
+    // Pan down to show the new page underneath.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = _transform.value.clone();
+      final scale = current.getMaxScaleOnAxis();
+      final targetY = -((_pageCount - 1) * _pageHeight * scale);
+      current.setTranslationRaw(current.getTranslation().x, targetY, 0);
+      _transform.value = current;
+    });
+  }
+
+  Future<void> _handleBack() async {
+    if (_saving) return;
+    if (_hasChanges) {
+      await _save();
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final size = _canvasSize;
+      final totalSize = Size(_pageWidth, _pageHeight * _pageCount);
       const pixelRatio = 2.0;
-      final outW = (size.width * pixelRatio).round().clamp(100, 4096);
-      final outH = (size.height * pixelRatio).round().clamp(100, 4096);
+      final outW = (totalSize.width * pixelRatio).round().clamp(100, 4096);
+      final outH = (totalSize.height * pixelRatio).round().clamp(100, 8192);
 
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(
         recorder,
         Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
       );
-      canvas.scale(outW / size.width, outH / size.height);
+      canvas.scale(outW / totalSize.width, outH / totalSize.height);
 
       _CanvasPainter(
         strokes: _strokes,
@@ -325,7 +375,9 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
         backgroundImage: _backgroundImage,
         paperStyle: _isMarkup ? PaperStyle.blank : _paperStyle,
         isMarkup: _isMarkup,
-      ).paint(canvas, size);
+        pageHeight: _pageHeight,
+        pageCount: _pageCount,
+      ).paint(canvas, totalSize);
 
       final picture = recorder.endRecording();
       final image = await picture.toImage(outW, outH);
@@ -351,126 +403,168 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.anchor;
-    return Scaffold(
-      backgroundColor: _isMarkup
-          ? const Color(0xFF121212)
-          : const Color(0xFFFDFBF7),
-      appBar: AppBar(
-        backgroundColor: colors.appSurface,
-        foregroundColor: colors.appText,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.x),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          widget.title,
-          style: AppTypography.row.copyWith(fontWeight: FontWeight.w600),
-        ),
-        actions: [
-          IconButton(
-            tooltip: _stylusOnly
-                ? 'S-Pen only (tap to allow finger)'
-                : 'Pen + Finger (tap for S-Pen only)',
-            icon: Icon(
-              _stylusOnly ? LucideIcons.penTool : LucideIcons.hand,
-              color: _stylusOnly ? colors.accentStrong : colors.appText,
-            ),
-            onPressed: () {
-              Haptics.selection();
-              setState(() => _stylusOnly = !_stylusOnly);
-            },
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_handleBack());
+      },
+      child: Scaffold(
+        backgroundColor: _isMarkup
+            ? const Color(0xFF121212)
+            : const Color(0xFFEBE7DF),
+        appBar: AppBar(
+          backgroundColor: colors.appSurface,
+          foregroundColor: colors.appText,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(LucideIcons.arrowLeft),
+            onPressed: _handleBack,
           ),
-          if (!_isMarkup)
+          title: Text(
+            widget.title,
+            style: AppTypography.row.copyWith(fontWeight: FontWeight.w600),
+          ),
+          actions: [
             IconButton(
-              tooltip: 'Paper style',
+              tooltip: _stylusOnly
+                  ? 'S-Pen writes • Fingers pan (tap to allow finger draw)'
+                  : 'Pen + Finger draw (tap for S-Pen only)',
               icon: Icon(
-                _paperStyle == PaperStyle.grid
-                    ? LucideIcons.grid3x3
-                    : LucideIcons.alignJustify,
+                _stylusOnly ? LucideIcons.penTool : LucideIcons.hand,
+                color: _stylusOnly ? colors.accentStrong : colors.appText,
               ),
               onPressed: () {
                 Haptics.selection();
-                setState(() {
-                  _paperStyle = PaperStyle
-                      .values[(_paperStyle.index + 1) % PaperStyle.values.length];
-                });
+                setState(() => _stylusOnly = !_stylusOnly);
               },
             ),
-          IconButton(
-            tooltip: 'Undo',
-            icon: const Icon(LucideIcons.undo2),
-            onPressed: _strokes.isEmpty ? null : _undo,
-          ),
-          IconButton(
-            tooltip: 'Redo',
-            icon: const Icon(LucideIcons.redo2),
-            onPressed: _redoStack.isEmpty ? null : _redo,
-          ),
-          IconButton(
-            tooltip: 'Clear',
-            icon: const Icon(LucideIcons.trash2),
-            onPressed: _strokes.isEmpty ? null : _clear,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save'),
+            if (!_isMarkup)
+              IconButton(
+                tooltip: 'Paper style',
+                icon: Icon(
+                  _paperStyle == PaperStyle.grid
+                      ? LucideIcons.grid3x3
+                      : LucideIcons.alignJustify,
+                ),
+                onPressed: () {
+                  Haptics.selection();
+                  setState(() {
+                    _paperStyle = PaperStyle
+                        .values[(_paperStyle.index + 1) %
+                            PaperStyle.values.length];
+                  });
+                },
+              ),
+            IconButton(
+              tooltip: 'Undo',
+              icon: const Icon(LucideIcons.undo2),
+              onPressed: _strokes.isEmpty ? null : _undo,
             ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = Size(constraints.maxWidth, constraints.maxHeight);
-                if (size.width > 0 && size.height > 0) {
-                  _canvasSize = size;
-                }
-                return Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: _onPointerDown,
-                  onPointerMove: _onPointerMove,
-                  onPointerUp: _onPointerUp,
-                  onPointerCancel: _onPointerCancel,
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _CanvasPainter(
-                      strokes: _strokes,
-                      activeStroke: _activeStroke,
-                      backgroundImage: _backgroundImage,
-                      paperStyle: _isMarkup ? PaperStyle.blank : _paperStyle,
-                      isMarkup: _isMarkup,
-                      eraserPos: _eraserPos,
+            IconButton(
+              tooltip: 'Redo',
+              icon: const Icon(LucideIcons.redo2),
+              onPressed: _redoStack.isEmpty ? null : _redo,
+            ),
+            IconButton(
+              tooltip: 'Clear',
+              icon: const Icon(LucideIcons.trash2),
+              onPressed: _strokes.isEmpty ? null : _clear,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
+              ),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (!_initializedSize &&
+                      constraints.maxWidth > 0 &&
+                      constraints.maxHeight > 0) {
+                    _initializedSize = true;
+                    _pageWidth = constraints.maxWidth;
+                    _pageHeight = constraints.maxHeight;
+                  }
+                  final totalSize = Size(_pageWidth, _pageHeight * _pageCount);
+                  return InteractiveViewer(
+                    transformationController: _transform,
+                    constrained: false,
+                    panEnabled: !_stylusActive,
+                    scaleEnabled: !_stylusActive,
+                    minScale: 0.7,
+                    maxScale: 4.0,
+                    boundaryMargin: const EdgeInsets.all(80),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: _onPointerDown,
+                          onPointerMove: _onPointerMove,
+                          onPointerUp: _onPointerUp,
+                          onPointerCancel: _onPointerCancel,
+                          child: SizedBox(
+                            width: totalSize.width,
+                            height: totalSize.height,
+                            child: CustomPaint(
+                              size: totalSize,
+                              painter: _CanvasPainter(
+                                strokes: _strokes,
+                                activeStroke: _activeStroke,
+                                backgroundImage: _backgroundImage,
+                                paperStyle: _isMarkup
+                                    ? PaperStyle.blank
+                                    : _paperStyle,
+                                isMarkup: _isMarkup,
+                                pageHeight: _pageHeight,
+                                pageCount: _pageCount,
+                                eraserPos: _eraserPos,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!_isMarkup)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: OutlinedButton.icon(
+                              onPressed: _addPage,
+                              icon: const Icon(LucideIcons.plus, size: 18),
+                              label: Text('Add page ${_pageCount + 1}'),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          _PenToolbar(
-            colors: _penColors,
-            widths: _penWidths,
-            selectedColor: _selectedColor,
-            selectedWidth: _selectedWidth,
-            isEraser: _isEraser,
-            onSelectColor: (c) => setState(() {
-              _selectedColor = c;
-              _isEraser = false;
-            }),
-            onSelectWidth: (w) => setState(() => _selectedWidth = w),
-            onToggleEraser: () => setState(() => _isEraser = !_isEraser),
-          ),
-        ],
+            _PenToolbar(
+              colors: _penColors,
+              widths: _penWidths,
+              selectedColor: _selectedColor,
+              selectedWidth: _selectedWidth,
+              isEraser: _isEraser,
+              onSelectColor: (c) => setState(() {
+                _selectedColor = c;
+                _isEraser = false;
+              }),
+              onSelectWidth: (w) => setState(() => _selectedWidth = w),
+              onToggleEraser: () => setState(() => _isEraser = !_isEraser),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -612,6 +706,8 @@ class _CanvasPainter extends CustomPainter {
     required this.backgroundImage,
     required this.paperStyle,
     required this.isMarkup,
+    required this.pageHeight,
+    required this.pageCount,
     this.eraserPos,
   });
 
@@ -620,6 +716,8 @@ class _CanvasPainter extends CustomPainter {
   final ui.Image? backgroundImage;
   final PaperStyle paperStyle;
   final bool isMarkup;
+  final double pageHeight;
+  final int pageCount;
   final Offset? eraserPos;
 
   @override
@@ -675,6 +773,17 @@ class _CanvasPainter extends CustomPainter {
       }
     }
 
+    // Subtle divider between pages.
+    if (!isMarkup && pageCount > 1) {
+      final dividerPaint = Paint()
+        ..color = const Color(0xFFBDB6A8)
+        ..strokeWidth = 2;
+      for (var p = 1; p < pageCount; p++) {
+        final y = p * pageHeight;
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), dividerPaint);
+      }
+    }
+
     canvas.saveLayer(Offset.zero & size, Paint());
     for (final stroke in strokes) {
       _drawStroke(canvas, stroke);
@@ -698,8 +807,7 @@ class _CanvasPainter extends CustomPainter {
     if (pts.isEmpty) return;
 
     final paint = Paint()
-      ..color = stroke.isEraser ? Colors.transparent : stroke.color
-      ..blendMode = stroke.isEraser ? BlendMode.clear : BlendMode.srcOver
+      ..color = stroke.color
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;

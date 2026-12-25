@@ -362,6 +362,24 @@ class NoteAttachmentsRepository {
     return localId;
   }
 
+  /// Replaces an existing attachment with an updated file (e.g. edited paper note).
+  Future<String> replaceAttachment(
+    String noteId,
+    String oldAttachmentId,
+    String sourceFilePath,
+    String mimeType,
+    String originalFilename,
+  ) async {
+    final newId = await addAttachment(
+      noteId,
+      sourceFilePath,
+      mimeType,
+      originalFilename,
+    );
+    await deleteAttachment(noteId, oldAttachmentId);
+    return newId;
+  }
+
   /// Rows for a copy of a note's attachments, with copies of the files this
   /// phone holds. The caller writes them, or deletes their files if it can't.
   Future<List<NoteAttachmentsCompanion>> copiesOf(
