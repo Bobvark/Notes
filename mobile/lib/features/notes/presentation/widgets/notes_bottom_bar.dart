@@ -218,15 +218,18 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
                       style: PressStyle.bottomBar,
                       onTap: widget.onPaperNote,
                       semanticLabel: 'Quick paper note',
-                      child: FrostedGlass(
-                        child: SizedBox(
-                          width: control,
-                          height: control,
-                          child: Icon(
-                            LucideIcons.penTool,
-                            size: AnchorTokens.sizeIconMedium,
-                            color: colors.appText,
-                          ),
+                      child: Container(
+                        width: control,
+                        height: control,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.accentStrong,
+                          boxShadow: colors.shadowFab,
+                        ),
+                        child: Icon(
+                          LucideIcons.penTool,
+                          size: AnchorTokens.sizeIconMedium,
+                          color: colors.appOnInverse,
                         ),
                       ),
                     ),

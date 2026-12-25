@@ -144,6 +144,28 @@
                 android:resource="@xml/widget_capture_info" />
         </receiver>
         <receiver
+            android:name=".widget.QuickNoteWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_quick_note_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_note_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.QuickPaperWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_quick_paper_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_paper_info" />
+        </receiver>
+        <receiver
             android:name=".widget.RemindersWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_reminders_name">

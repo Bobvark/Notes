@@ -12,7 +12,8 @@ enum NoteStart {
   text,
   checklist,
   photo,
-  voice;
+  voice,
+  paper;
 
   static NoteStart of(String? name) => values.firstWhere(
     (start) => start.name == name,

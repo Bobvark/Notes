@@ -564,11 +564,25 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
             ? l10n.tagEmptyTitle(tag.name)
             : l10n.notesEmptyTitle,
         message: tag != null ? l10n.tagEmptyHelp : l10n.notesEmptyHelp,
-        action: AppButton(
-          label: l10n.noteNew,
-          icon: LucideIcons.plus,
-          isExpanded: false,
-          onPressed: _newNote,
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            AppButton(
+              label: l10n.noteNew,
+              icon: LucideIcons.plus,
+              isExpanded: false,
+              onPressed: _newNote,
+            ),
+            if (tag == null)
+              AppButton(
+                label: 'Paper Note',
+                icon: LucideIcons.penTool,
+                isExpanded: false,
+                onPressed: _quickPaperNote,
+              ),
+          ],
         ),
       ),
     };

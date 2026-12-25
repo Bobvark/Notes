@@ -224,6 +224,42 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         unawaited(_showAdd(start: AddStart.camera));
       case NoteStart.voice:
         unawaited(_showAdd(start: AddStart.recording));
+      case NoteStart.paper:
+        unawaited(_startWithPaperNote());
+    }
+  }
+
+  Future<void> _startWithPaperNote() async {
+    if (_isReadOnly) return;
+    final paperPath = await showSpenCanvasScreen(context, title: 'Paper Note');
+    if (paperPath == null || !mounted) return;
+    final l10n = context.l10n;
+    final attachments = ref.read(noteAttachmentsRepositoryProvider);
+    try {
+      await attachments.checkSize(paperPath);
+      _draft.fileAdded();
+      final id = _draft.noteId ?? await _draft.createNote();
+      await attachments.addAttachment(
+        id,
+        paperPath,
+        'image/png',
+        'paper_note_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      if (!mounted) return;
+      final online = ref.read(isOnlineProvider);
+      AppSnackbar.show(
+        context,
+        attachmentAddedLabel(AttachmentKind.picture, l10n, isOnline: online),
+        kind: SnackbarKind.success,
+      );
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.show(
+          context,
+          l10n.attachmentPictureAddFailed,
+          kind: SnackbarKind.error,
+        );
+      }
     }
   }
 
