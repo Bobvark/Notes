@@ -85,33 +85,49 @@ class NotesBoard extends StatelessWidget {
     );
   }
 
+  int _columnsFor(double width) {
+    if (width >= 600) return 3;
+    if (width >= 300) return 2;
+    return 1;
+  }
+
   Widget _cards(BuildContext context, List<Note> notes) {
     final count = notes.length;
     final gap = context.density.space12;
     return switch (layout) {
-      CardLayout.masonry => SliverMasonry(
-        itemKeys: [for (final note in notes) note.id],
-        mainAxisSpacing: gap,
-        crossAxisSpacing: gap,
-        itemBuilder: (context, i) => cardBuilder(notes[i], i),
-      ),
-      CardLayout.grid => SliverList.separated(
-        itemCount: (count + 1) ~/ 2,
-        separatorBuilder: (_, _) => SizedBox(height: gap),
-        itemBuilder: (context, row) => IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: cardBuilder(notes[row * 2], row * 2)),
-              SizedBox(width: gap),
-              Expanded(
-                child: row * 2 + 1 < count
-                    ? cardBuilder(notes[row * 2 + 1], row * 2 + 1)
-                    : const SizedBox(),
-              ),
-            ],
-          ),
+      CardLayout.masonry => SliverLayoutBuilder(
+        builder: (context, constraints) => SliverMasonry(
+          columnCount: _columnsFor(constraints.crossAxisExtent),
+          itemKeys: [for (final note in notes) note.id],
+          mainAxisSpacing: gap,
+          crossAxisSpacing: gap,
+          itemBuilder: (context, i) => cardBuilder(notes[i], i),
         ),
+      ),
+      CardLayout.grid => SliverLayoutBuilder(
+        builder: (context, constraints) {
+          final cols = _columnsFor(constraints.crossAxisExtent);
+          final rows = (count + cols - 1) ~/ cols;
+          return SliverList.separated(
+            itemCount: rows,
+            separatorBuilder: (_, _) => SizedBox(height: gap),
+            itemBuilder: (context, row) => IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var col = 0; col < cols; col++) ...[
+                    if (col > 0) SizedBox(width: gap),
+                    Expanded(
+                      child: row * cols + col < count
+                          ? cardBuilder(notes[row * cols + col], row * cols + col)
+                          : const SizedBox(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
       CardLayout.list => SliverList.separated(
         itemCount: count,

@@ -74,6 +74,7 @@
                 <data android:mimeType="audio/opus"/>
                 <data android:mimeType="audio/aac"/>
                 <data android:mimeType="audio/webm"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
@@ -91,6 +92,7 @@
                 <data android:mimeType="audio/opus"/>
                 <data android:mimeType="audio/aac"/>
                 <data android:mimeType="audio/webm"/>
+                <data android:mimeType="*/*"/>
             </intent-filter>
         </activity>
         <!-- Re-arms pending alarms after a reboot or an app update. -->

@@ -24,6 +24,7 @@ class NotesBottomBar extends StatefulWidget {
     required this.onQuery,
     required this.onCancel,
     this.onNewNote,
+    this.onPaperNote,
     this.newNoteKey,
   });
 
@@ -37,6 +38,7 @@ class NotesBottomBar extends StatefulWidget {
 
   /// Null hides New note.
   final VoidCallback? onNewNote;
+  final VoidCallback? onPaperNote;
 
   final GlobalKey? newNoteKey;
 
@@ -207,21 +209,44 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
                 ),
               )
             else if (widget.onNewNote != null)
-              Pressable(
-                style: PressStyle.bottomBar,
-                onTap: widget.onNewNote,
-                semanticLabel: context.l10n.noteNew,
-                child: Container(
-                  key: widget.newNoteKey,
-                  width: control,
-                  height: control,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.appInverse,
-                    boxShadow: colors.shadowFab,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (widget.onPaperNote != null)
+                    Pressable(
+                      style: PressStyle.bottomBar,
+                      onTap: widget.onPaperNote,
+                      semanticLabel: 'Quick paper note',
+                      child: FrostedGlass(
+                        child: SizedBox(
+                          width: control,
+                          height: control,
+                          child: Icon(
+                            LucideIcons.penTool,
+                            size: AnchorTokens.sizeIconMedium,
+                            color: colors.appText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Pressable(
+                    style: PressStyle.bottomBar,
+                    onTap: widget.onNewNote,
+                    semanticLabel: context.l10n.noteNew,
+                    child: Container(
+                      key: widget.newNoteKey,
+                      width: control,
+                      height: control,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.appInverse,
+                        boxShadow: colors.shadowFab,
+                      ),
+                      child: const NewNoteIcon(),
+                    ),
                   ),
-                  child: const NewNoteIcon(),
-                ),
+                ],
               ),
           ],
         );
@@ -247,7 +272,10 @@ class _NotesBottomBarState extends State<NotesBottomBar> {
   double _fieldWidth(BuildContext context, double barWidth) {
     if (widget.searching) return barWidth - 6 - _cancelWidth(context);
     if (widget.onNewNote == null) return barWidth;
-    return barWidth - 12 - context.density.control;
+    final extraButton = widget.onPaperNote != null
+        ? context.density.control + 8
+        : 0;
+    return barWidth - 12 - context.density.control - extraButton;
   }
 }
 

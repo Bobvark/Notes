@@ -5,19 +5,21 @@ part 'note_attachment.g.dart';
 
 enum AttachmentType {
   image,
-  audio;
+  audio,
+  file;
 
   static AttachmentType fromString(String value) {
     return AttachmentType.values.firstWhere(
       (e) => e.name == value,
-      orElse: () => AttachmentType.image,
+      orElse: () => AttachmentType.file,
     );
   }
 
-  static AttachmentType fromMimeType(String mimeType) =>
-      mimeType.startsWith('image/')
-      ? AttachmentType.image
-      : AttachmentType.audio;
+  static AttachmentType fromMimeType(String mimeType) {
+    if (mimeType.startsWith('image/')) return AttachmentType.image;
+    if (mimeType.startsWith('audio/')) return AttachmentType.audio;
+    return AttachmentType.file;
+  }
 }
 
 const recordingFilePrefix = 'recording_';
@@ -25,7 +27,8 @@ const recordingFilePrefix = 'recording_';
 enum AttachmentKind {
   picture,
   voiceNote,
-  audioFile;
+  audioFile,
+  document;
 
   static AttachmentKind of({
     required String mimeType,
@@ -35,6 +38,7 @@ enum AttachmentKind {
     AttachmentType.audio when filename.startsWith(recordingFilePrefix) =>
       AttachmentKind.voiceNote,
     AttachmentType.audio => AttachmentKind.audioFile,
+    AttachmentType.file => AttachmentKind.document,
   };
 }
 
@@ -96,6 +100,10 @@ abstract class NoteAttachment with _$NoteAttachment {
 
   bool get isImage => type == AttachmentType.image;
   bool get isAudio => type == AttachmentType.audio;
+  bool get isFile => type == AttachmentType.file;
+  bool get isPdf =>
+      mimeType == 'application/pdf' ||
+      originalFilename.toLowerCase().endsWith('.pdf');
 
   AttachmentKind get kind =>
       AttachmentKind.of(mimeType: mimeType, filename: originalFilename);

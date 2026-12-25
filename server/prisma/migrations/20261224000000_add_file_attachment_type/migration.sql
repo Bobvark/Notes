@@ -1,0 +1,1 @@
+ALTER TYPE "AttachmentType" ADD VALUE IF NOT EXISTS 'file';

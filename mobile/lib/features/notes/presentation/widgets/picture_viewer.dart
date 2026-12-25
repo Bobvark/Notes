@@ -25,6 +25,7 @@ import '../../../../l10n/l10n.dart';
 import '../../data/repository/attachment_file_provider.dart';
 import '../../data/repository/picture_aspect_ratios.dart';
 import '../../domain/note_attachment.dart';
+import 'spen_canvas_screen.dart';
 
 Future<void> showPictureViewer(
   BuildContext context, {
@@ -33,6 +34,7 @@ Future<void> showPictureViewer(
   required int initial,
   required bool Function(NoteAttachment) canDelete,
   required ValueChanged<NoteAttachment> onDelete,
+  Future<void> Function(String annotatedPath)? onMarkupSaved,
 }) {
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
@@ -48,6 +50,7 @@ Future<void> showPictureViewer(
         initial: initial,
         canDelete: canDelete,
         onDelete: onDelete,
+        onMarkupSaved: onMarkupSaved,
       ),
       transitionsBuilder: (_, animation, _, child) => child,
     ),
@@ -61,6 +64,7 @@ class _Viewer extends ConsumerStatefulWidget {
     required this.initial,
     required this.canDelete,
     required this.onDelete,
+    this.onMarkupSaved,
   });
 
   final String noteId;
@@ -68,6 +72,7 @@ class _Viewer extends ConsumerStatefulWidget {
   final int initial;
   final bool Function(NoteAttachment) canDelete;
   final ValueChanged<NoteAttachment> onDelete;
+  final Future<void> Function(String annotatedPath)? onMarkupSaved;
 
   @override
   ConsumerState<_Viewer> createState() => _ViewerState();
@@ -261,6 +266,20 @@ class _ViewerState extends ConsumerState<_Viewer>
     final picture = _current;
     _close();
     widget.onDelete(picture);
+  }
+
+  Future<void> _markup() async {
+    final file = _files[_current.id];
+    if (file == null || widget.onMarkupSaved == null) return;
+    final annotated = await showSpenCanvasScreen(
+      context,
+      backgroundFilePath: file,
+      title: 'Markup Image',
+    );
+    if (annotated != null && mounted) {
+      await widget.onMarkupSaved!(annotated);
+      if (mounted) _close();
+    }
   }
 
   @override
@@ -460,6 +479,13 @@ class _ViewerState extends ConsumerState<_Viewer>
                         color: ink,
                         onPressed: _save,
                       ),
+                      if (widget.onMarkupSaved != null)
+                        BarButton(
+                          icon: LucideIcons.penTool,
+                          label: 'Markup',
+                          color: ink,
+                          onPressed: hasPicture ? _markup : null,
+                        ),
                       if (widget.canDelete(_current))
                         BarButton(
                           icon: LucideIcons.trash2,

@@ -22,10 +22,8 @@ const ACCEPTED_ATTACHMENT_TYPES = [
 
 export const MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024;
 
-export const ACCEPTED_TYPES_STRING = ACCEPTED_ATTACHMENT_TYPES.join(",");
+export const ACCEPTED_TYPES_STRING = "*/*";
 
-const ACCEPTED_MIME_SET = new Set<string>(ACCEPTED_ATTACHMENT_TYPES);
-
-export function isAcceptedAttachmentType(file: File): boolean {
-  return ACCEPTED_MIME_SET.has(file.type);
+export function isAcceptedAttachmentType(_file: File): boolean {
+  return true;
 }

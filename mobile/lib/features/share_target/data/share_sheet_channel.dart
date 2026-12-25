@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/links/link_utils.dart';
 
-enum SharedFileKind { picture, audio }
+enum SharedFileKind { picture, audio, file }
 
 enum SharedFileState { copying, ready }
 

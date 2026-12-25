@@ -52,6 +52,24 @@ const _audioTypes = {
   '.aac': 'audio/aac',
 };
 
+const _commonMimeTypes = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx':
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx':
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx':
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.csv': 'text/csv',
+  '.txt': 'text/plain',
+  '.md': 'text/markdown',
+  '.json': 'application/json',
+  '.zip': 'application/zip',
+};
+
 const _waveformBarCount = 36;
 
 const _recordingLimit = maxAttachmentBytes - 2 * 1024 * 1024;
@@ -149,6 +167,19 @@ class _AddSheetState extends State<_AddSheet> {
       );
       return;
     }
+    Navigator.of(
+      context,
+    ).pop<AddedFile>((path: file.path!, mime: mime, name: file.name));
+  }
+
+  Future<void> _pickFile() async {
+    final file = await FilePicker.pickFile(type: FileType.any);
+    if (file?.path == null || !mounted) return;
+    final ext = path.extension(file!.path!).toLowerCase();
+    final mime =
+        _commonMimeTypes[ext] ??
+        _audioTypes[ext] ??
+        'application/octet-stream';
     Navigator.of(
       context,
     ).pop<AddedFile>((path: file.path!, mime: mime, name: file.name));
@@ -358,6 +389,22 @@ class _AddSheetState extends State<_AddSheet> {
                         icon: LucideIcons.fileAudio,
                         label: l10n.addAudioFile,
                         onTap: _pickAudio,
+                      ),
+                    ),
+                    _OptionRow(
+                      first: _Option(
+                        icon: LucideIcons.paperclip,
+                        label: 'Attach file',
+                        onTap: _pickFile,
+                      ),
+                      second: _Option(
+                        icon: LucideIcons.penTool,
+                        label: 'Paper note',
+                        onTap: () => Navigator.of(context).pop<AddedFile>((
+                          path: '__paper_note__',
+                          mime: 'image/png',
+                          name: 'paper_note.png',
+                        )),
                       ),
                     ),
                   ],

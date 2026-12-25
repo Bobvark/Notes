@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:ui' show DisplayFeatureType;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../app/router/app_routes.dart';
 import '../../../core/motion/reorder_animation.dart';
@@ -22,9 +26,12 @@ import '../../sync/presentation/sync_warning.dart';
 import '../../tags/domain/tag.dart';
 import '../../tags/presentation/tags_controller.dart';
 import '../../tags/presentation/widgets/tag_sheets.dart';
+import '../data/repository/note_attachments_repository.dart';
+import '../data/repository/notes_repository.dart';
 import '../domain/note.dart';
 import '../domain/note_dates.dart';
 import 'note_actions.dart';
+import 'note_edit_screen.dart';
 import 'note_folder.dart';
 import 'note_labels.dart';
 import 'notes_controller.dart';
@@ -41,6 +48,7 @@ import 'widgets/note_surface.dart';
 import 'widgets/notes_board.dart';
 import 'widgets/notes_bottom_bar.dart';
 import 'widgets/pull_to_refresh.dart';
+import 'widgets/spen_canvas_screen.dart';
 import 'widgets/view_options_sheet.dart';
 
 class NotesListScreen extends ConsumerStatefulWidget {
@@ -58,6 +66,9 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
   final _isBottomBarCompact = ValueNotifier(false);
   double _scrollDistance = 0;
   bool _searching = false;
+  Note? _selectedNote;
+  bool _creatingInPane = false;
+  int _newPaneSerial = 0;
 
   NoteSelection get _selection => NoteSelection(ref);
 
@@ -171,12 +182,57 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
     ];
   }
 
+  bool get _isFoldableTwoPane => MediaQuery.sizeOf(context).width >= 640;
+
   void _open(Note note) {
     if (_searching) FocusScope.of(context).unfocus();
+    if (_isFoldableTwoPane) {
+      setState(() {
+        _selectedNote = note;
+        _creatingInPane = false;
+      });
+      return;
+    }
     context.go(AppRoutes.note(note.id), extra: note);
   }
 
-  void _newNote() => context.go(AppRoutes.newNote);
+  void _newNote() {
+    if (_isFoldableTwoPane) {
+      setState(() {
+        _selectedNote = null;
+        _creatingInPane = true;
+        _newPaneSerial++;
+      });
+      return;
+    }
+    context.go(AppRoutes.newNote);
+  }
+
+  Future<void> _quickPaperNote() async {
+    final paperPath = await showSpenCanvasScreen(
+      context,
+      title: 'Paper Note',
+    );
+    if (paperPath == null || !mounted) return;
+    final notesRepo = ref.read(notesRepositoryProvider);
+    final attachmentsRepo = ref.read(noteAttachmentsRepositoryProvider);
+    final now = DateTime.now().toUtc();
+    final note = Note(
+      id: const Uuid().v4(),
+      title: 'Paper Note',
+      createdAt: now,
+      updatedAt: now,
+    );
+    await notesRepo.createNote(note);
+    await attachmentsRepo.addAttachment(
+      note.id,
+      paperPath,
+      'image/png',
+      'paper_note_${DateTime.now().millisecondsSinceEpoch}.png',
+    );
+    if (!mounted) return;
+    _open(note);
+  }
 
   void _openSettings() => context.push(AppRoutes.settings);
 
@@ -358,6 +414,7 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
             onQuery: (q) => ref.read(searchQueryProvider.notifier).set(q),
             onCancel: _endSearch,
             onNewNote: folder == NoteFolder.notes ? _newNote : null,
+            onPaperNote: folder == NoteFolder.notes ? _quickPaperNote : null,
             newNoteKey: CardRegistry.newNoteButton,
           ),
         ),
@@ -379,36 +436,88 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
       ),
     );
 
+    final listPane = DrawerHost(
+      key: _drawerKey,
+      canSwipeOpen: !isSelecting,
+      drawerBuilder: (close) => AppDrawer(
+        onClose: close,
+        onOpenSettings: _openSettings,
+        onOpenList: () {
+          if (_searching) _endSearch();
+        },
+      ),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: _onScroll,
+        child: page,
+      ),
+    );
+
+    final isTwoPane = _isFoldableTwoPane;
+    double hingeWidth = 1;
+    if (isTwoPane) {
+      for (final feature in MediaQuery.displayFeaturesOf(context)) {
+        if ((feature.type == DisplayFeatureType.hinge ||
+                feature.type == DisplayFeatureType.fold) &&
+            feature.bounds.height > feature.bounds.width) {
+          hingeWidth = feature.bounds.width > 0 ? feature.bounds.width : 1;
+          break;
+        }
+      }
+    }
+
     return PopScope(
       canPop:
           !isSelecting &&
           !_searching &&
           folder == NoteFolder.notes &&
-          tagId == null,
+          tagId == null &&
+          (!isTwoPane || (_selectedNote == null && !_creatingInPane)),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         // The drawer closes itself.
         if (_drawerKey.currentState?.isCovered ?? false) return;
+        if (isTwoPane && (_selectedNote != null || _creatingInPane)) {
+          setState(() {
+            _selectedNote = null;
+            _creatingInPane = false;
+          });
+          return;
+        }
         if (isSelecting) return _selection.end();
         if (_searching) return _endSearch();
         if (tagId != null) return clearTag();
         ref.read(noteFolderProvider.notifier).go(NoteFolder.notes);
       },
-      child: DrawerHost(
-        key: _drawerKey,
-        canSwipeOpen: !isSelecting,
-        drawerBuilder: (close) => AppDrawer(
-          onClose: close,
-          onOpenSettings: _openSettings,
-          onOpenList: () {
-            if (_searching) _endSearch();
-          },
-        ),
-        child: NotificationListener<ScrollUpdateNotification>(
-          onNotification: _onScroll,
-          child: page,
-        ),
-      ),
+      child: isTwoPane
+          ? Row(
+              children: [
+                Expanded(flex: 45, child: listPane),
+                Container(
+                  width: hingeWidth,
+                  color: context.anchor.appText.withValues(alpha: 0.08),
+                ),
+                Expanded(
+                  flex: 55,
+                  child: (_selectedNote != null || _creatingInPane)
+                      ? NoteEditScreen(
+                          key: ValueKey(
+                            _selectedNote?.id ?? 'pane-new-$_newPaneSerial',
+                          ),
+                          noteId: _selectedNote?.id,
+                          note: _selectedNote,
+                          onCloseEmbedded: () => setState(() {
+                            _selectedNote = null;
+                            _creatingInPane = false;
+                          }),
+                        )
+                      : _FoldableEmptyDetail(
+                          onNewNote: _newNote,
+                          onPaperNote: _quickPaperNote,
+                        ),
+                ),
+              ],
+            )
+          : listPane,
     );
   }
 
@@ -463,5 +572,64 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
         ),
       ),
     };
+  }
+}
+
+class _FoldableEmptyDetail extends StatelessWidget {
+  const _FoldableEmptyDetail({
+    required this.onNewNote,
+    required this.onPaperNote,
+  });
+
+  final VoidCallback onNewNote;
+  final VoidCallback onPaperNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.anchor;
+    return ColoredBox(
+      color: colors.appSurface,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              Icon(
+                LucideIcons.stickyNote,
+                size: 48,
+                color: colors.appMuted.withValues(alpha: 0.6),
+              ),
+              Text(
+                'Select a note or start writing',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: colors.appMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  AppButton(
+                    label: context.l10n.noteNew,
+                    icon: LucideIcons.penLine,
+                    isExpanded: false,
+                    onPressed: onNewNote,
+                  ),
+                  AppButton(
+                    label: 'Paper Note',
+                    icon: LucideIcons.penTool,
+                    isExpanded: false,
+                    onPressed: onPaperNote,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -205,9 +205,11 @@ String attachmentAddedLabel(
   (AttachmentKind.picture, true) => l10n.attachmentPictureAdded,
   (AttachmentKind.voiceNote, true) => l10n.attachmentVoiceAdded,
   (AttachmentKind.audioFile, true) => l10n.attachmentAudioAdded,
+  (AttachmentKind.document, true) => l10n.attachmentAudioAdded,
   (AttachmentKind.picture, false) => l10n.attachmentPictureAddedOffline,
   (AttachmentKind.voiceNote, false) => l10n.attachmentVoiceAddedOffline,
   (AttachmentKind.audioFile, false) => l10n.attachmentAudioAddedOffline,
+  (AttachmentKind.document, false) => l10n.attachmentAudioAddedOffline,
 };
 
 String attachmentAddFailedLabel(AttachmentKind kind, AppLocalizations l10n) =>
@@ -215,6 +217,7 @@ String attachmentAddFailedLabel(AttachmentKind kind, AppLocalizations l10n) =>
       AttachmentKind.picture => l10n.attachmentPictureAddFailed,
       AttachmentKind.voiceNote => l10n.attachmentVoiceAddFailed,
       AttachmentKind.audioFile => l10n.attachmentAudioAddFailed,
+      AttachmentKind.document => l10n.attachmentAudioAddFailed,
     };
 
 String attachmentDeletedLabel(AttachmentKind kind, AppLocalizations l10n) =>
@@ -222,4 +225,5 @@ String attachmentDeletedLabel(AttachmentKind kind, AppLocalizations l10n) =>
       AttachmentKind.picture => l10n.attachmentPictureDeleted,
       AttachmentKind.voiceNote => l10n.attachmentVoiceDeleted,
       AttachmentKind.audioFile => l10n.attachmentAudioDeleted,
+      AttachmentKind.document => l10n.attachmentAudioDeleted,
     };

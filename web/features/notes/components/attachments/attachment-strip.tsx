@@ -25,6 +25,7 @@ import {
 import { blobUrlFor, releaseBlobUrl } from "../../hooks/use-attachment-blob";
 import type { NoteAttachment } from "../../types";
 import {
+  FileCard,
   type Kind,
   PictureTile,
   type Upload,
@@ -102,6 +103,7 @@ export function moveAttachment(
     list: [
       ...(moving.type === "image" ? group : shownOf("image")),
       ...(moving.type === "audio" ? group : shownOf("audio")),
+      ...(moving.type === "file" ? group : shownOf("file")),
       ...list.filter((a) => hidden.has(a.id)),
     ],
     place,
@@ -194,6 +196,7 @@ export function AttachmentStrip({
   const shown = attachments.filter((a) => !pending.has(a.id));
   const pictures = shown.filter((a) => a.type === "image");
   const voice = shown.filter((a) => a.type === "audio");
+  const docFiles = shown.filter((a) => a.type === "file");
   const hasFiles = shown.length + uploads.length > 0;
   React.useEffect(() => onHasFiles?.(hasFiles), [hasFiles, onHasFiles]);
   const canDelete = (a: NoteAttachment) =>
@@ -265,7 +268,11 @@ export function AttachmentStrip({
     if (!accepted.length) return;
 
     const fresh: Upload[] = accepted.map((file) => {
-      const kind: Kind = file.type.startsWith("image/") ? "image" : "audio";
+      const kind: Kind = file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("audio/")
+          ? "audio"
+          : "file";
       return {
         key: `u${++uploadSerial}`,
         file,
@@ -641,6 +648,7 @@ export function AttachmentStrip({
 
   const imageUploads = uploads.filter((u) => u.kind === "image");
   const audioUploads = uploads.filter((u) => u.kind === "audio");
+  const fileUploads = uploads.filter((u) => u.kind === "file");
   const visible = shown.length + uploads.length > 0;
 
   return (
@@ -722,6 +730,32 @@ export function AttachmentStrip({
               </React.Fragment>
             ))}
             {line("audio", voice.length)}
+            {fileUploads.map((upload) => (
+              <UploadTile
+                key={upload.key}
+                upload={upload}
+                onRetry={() => void retryUpload(upload)}
+                onCancel={() => cancelUpload(upload)}
+              />
+            ))}
+            {docFiles.map((attachment, i) => (
+              <React.Fragment key={attachment.id}>
+                {line("file", i)}
+                <FileCard
+                  noteId={noteId as string}
+                  attachment={attachment}
+                  moving={drag?.id === attachment.id}
+                  onPointerDown={(e) => startDrag(e, attachment, "file", i)}
+                  onKeyDown={(e) => nudge(e, "file", attachment.id)}
+                  onDelete={
+                    canDelete(attachment)
+                      ? () => deleteTile(attachment)
+                      : undefined
+                  }
+                />
+              </React.Fragment>
+            ))}
+            {line("file", docFiles.length)}
             {canEdit && (
               <button
                 type="button"

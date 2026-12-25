@@ -54,6 +54,7 @@ import 'widgets/note_more_sheet.dart';
 import 'widgets/note_surface.dart';
 import 'widgets/read_only_bottom_bar.dart';
 import 'widgets/share_sheet.dart';
+import 'widgets/spen_canvas_screen.dart';
 import 'widgets/title_input_formatter.dart';
 
 /// Opens [copy] in place of the note it was copied from.
@@ -73,6 +74,7 @@ class NoteEditScreen extends ConsumerStatefulWidget {
     this.addsChecklistItem = false,
     this.tagId,
     this.copiedFromId,
+    this.onCloseEmbedded,
   });
 
   final String? noteId;
@@ -89,6 +91,9 @@ class NoteEditScreen extends ConsumerStatefulWidget {
 
   /// The note this one was just copied from; the copy offers Undo.
   final String? copiedFromId;
+
+  /// When non-null, this screen is embedded in a foldable two-pane layout.
+  final VoidCallback? onCloseEmbedded;
 
   @override
   ConsumerState<NoteEditScreen> createState() => _NoteEditScreenState();
@@ -257,6 +262,11 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   }
 
   void _back() {
+    if (widget.onCloseEmbedded != null) {
+      _draft.leave();
+      widget.onCloseEmbedded!();
+      return;
+    }
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
       navigator.maybePop();
@@ -266,6 +276,11 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   }
 
   void _leave() {
+    if (widget.onCloseEmbedded != null) {
+      _draft.leave();
+      widget.onCloseEmbedded!();
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -551,8 +566,21 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
 
   Future<void> _showAdd({AddStart? start}) async {
     if (_isReadOnly) return;
-    final file = await showAddSheet(context, start: start);
-    if (file == null || !mounted) return;
+    final picked = await showAddSheet(context, start: start);
+    if (picked == null || !mounted) return;
+    var file = picked;
+    if (file.path == '__paper_note__') {
+      final paperPath = await showSpenCanvasScreen(
+        context,
+        title: 'Paper Note',
+      );
+      if (paperPath == null || !mounted) return;
+      file = (
+        path: paperPath,
+        mime: 'image/png',
+        name: 'paper_note_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+    }
     final kind = AttachmentKind.of(mimeType: file.mime, filename: file.name);
     final l10n = context.l10n;
     final attachments = ref.read(noteAttachmentsRepositoryProvider);

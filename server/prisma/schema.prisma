@@ -27,6 +27,7 @@ enum NoteSharePermission {
 enum AttachmentType {
   image
   audio
+  file
 }
 
 enum SyncEntityType {

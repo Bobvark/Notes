@@ -19,7 +19,9 @@ import '../note_labels.dart';
 import '../note_morph_route.dart';
 import 'attachment_tile.dart';
 import 'audio_card.dart';
+import 'file_card.dart';
 import 'note_surface.dart';
+import 'pdf_markup_viewer.dart';
 import 'picture_tile.dart';
 import 'picture_viewer.dart';
 
@@ -92,6 +94,18 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
     );
   }
 
+  Future<void> _saveAnnotatedPng(String filePath, String name) async {
+    final repo = ref.read(noteAttachmentsRepositoryProvider);
+    await repo.addAttachment(widget.noteId, filePath, 'image/png', name);
+    if (mounted) {
+      AppSnackbar.show(
+        context,
+        'Markup saved to note',
+        kind: SnackbarKind.success,
+      );
+    }
+  }
+
   void _open(List<NoteAttachment> pictures, NoteAttachment picture) {
     Haptics.light();
     showPictureViewer(
@@ -101,7 +115,28 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
       initial: pictures.indexOf(picture),
       canDelete: _canDelete,
       onDelete: _delete,
+      onMarkupSaved: widget.canEdit
+          ? (annotatedPath) => _saveAnnotatedPng(
+              annotatedPath,
+              'markup_${DateTime.now().millisecondsSinceEpoch}.png',
+            )
+          : null,
     );
+  }
+
+  Future<void> _openPdf(NoteAttachment attachment, String localPath) async {
+    final annotatedPath = await showPdfMarkupViewer(
+      context,
+      filePath: localPath,
+      filename: attachment.originalFilename,
+      canEdit: widget.canEdit,
+    );
+    if (annotatedPath != null && mounted) {
+      await _saveAnnotatedPng(
+        annotatedPath,
+        'pdf_markup_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+    }
   }
 
   @override
@@ -116,6 +151,7 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
         final audioFiles = all
             .where((attachment) => attachment.isAudio)
             .toList();
+        final docFiles = all.where((attachment) => attachment.isFile).toList();
         final first = !_loaded && snapshot.hasData;
         if (snapshot.hasData) _loaded = true;
         final shown = all.map((attachment) => attachment.id).join(',');
@@ -138,6 +174,14 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
               attachment: audio,
               appearance: widget.appearance,
               onDelete: _canDelete(audio) ? () => _delete(audio) : null,
+            ),
+          for (final doc in docFiles)
+            FileCard(
+              key: ValueKey(doc.id),
+              attachment: doc,
+              appearance: widget.appearance,
+              onOpenPdf: (localPath) => _openPdf(doc, localPath),
+              onDelete: _canDelete(doc) ? () => _delete(doc) : null,
             ),
           if (widget.canEdit && all.isNotEmpty)
             _AddTile(appearance: widget.appearance, onTap: widget.onAdd),

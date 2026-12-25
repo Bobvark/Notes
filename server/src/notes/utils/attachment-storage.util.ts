@@ -3,10 +3,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { AttachmentType } from 'src/generated/prisma/enums';
-import {
-  ATTACHMENT_ALLOWED_MIME_TYPES,
-  ATTACHMENT_MAX_FILE_SIZE,
-} from '../constants/notes.constants';
+import { ATTACHMENT_MAX_FILE_SIZE } from '../constants/notes.constants';
 import { coded } from '../../common/errors/coded';
 import { ErrorCode } from '../../common/errors/error-code';
 
@@ -51,13 +48,6 @@ export function assertValidAttachmentFile(file?: Express.Multer.File): void {
       ErrorCode.FILE_MISSING,
     );
   }
-  if (!ATTACHMENT_ALLOWED_MIME_TYPES.has(file.mimetype)) {
-    throw coded(
-      new BadRequestException(`File type ${file.mimetype} is not allowed`),
-      ErrorCode.FILE_TYPE_NOT_ALLOWED,
-      { type: file.mimetype },
-    );
-  }
   if (file.size > ATTACHMENT_MAX_FILE_SIZE) {
     throw coded(
       new BadRequestException(
@@ -70,9 +60,9 @@ export function assertValidAttachmentFile(file?: Express.Multer.File): void {
 }
 
 export function attachmentTypeForMime(mimeType: string): AttachmentType {
-  return mimeType.startsWith('image/')
-    ? AttachmentType.image
-    : AttachmentType.audio;
+  if (mimeType.startsWith('image/')) return AttachmentType.image;
+  if (mimeType.startsWith('audio/')) return AttachmentType.audio;
+  return AttachmentType.file;
 }
 
 const newStoredFilename = (name: string) =>

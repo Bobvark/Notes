@@ -407,8 +407,10 @@ class _FileTile extends StatelessWidget {
         ),
         errorBuilder: (_, _, _) => const SizedBox.expand(),
       );
-    } else {
+    } else if (file.kind == SharedFileKind.audio) {
       body = _AudioTile(file: file, appearance: appearance);
+    } else {
+      body = _GenericFileTile(file: file, appearance: appearance);
     }
     return AttachmentTile(
       width: isPicture
@@ -431,6 +433,46 @@ class _FileTile extends StatelessWidget {
           borderRadius: radius,
         ),
         child: body,
+      ),
+    );
+  }
+}
+
+class _GenericFileTile extends StatelessWidget {
+  const _GenericFileTile({required this.file, required this.appearance});
+
+  final SharedFile file;
+  final NoteAppearance appearance;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.anchor;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        spacing: 10,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colors.accentStrong.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(LucideIcons.fileText, size: 18, color: colors.accentStrong),
+          ),
+          Expanded(
+            child: Text(
+              file.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.footnote.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.appText,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

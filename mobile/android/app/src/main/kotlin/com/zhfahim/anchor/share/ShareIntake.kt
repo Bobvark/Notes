@@ -96,13 +96,16 @@ class ShareIntake(context: Context, shared: SharedIntent, private val onChange: 
         skipped[reason] = (skipped[reason] ?: 0) + 1
     }
 
-    /** The kind and the type the server takes; null for anything else. */
+    /** The kind and the type the server takes; null for Anchor's own files. */
     private fun kindOf(uri: Uri, name: String, sharedType: String?): Pair<String, String>? {
         if (!isForeign(uri)) return null
         val type = (resolver.getType(uri) ?: typeFromName(name) ?: sharedType)
-            ?.substringBefore(';')?.trim()?.lowercase() ?: return null
+            ?.substringBefore(';')?.trim()?.lowercase()
+            ?.takeIf { it.isNotEmpty() && it != "*/*" }
+            ?: "application/octet-stream"
         if (type.startsWith("image/")) return "picture" to type
-        return AUDIO_TYPES[type]?.let { "audio" to it }
+        AUDIO_TYPES[type]?.let { return "audio" to it }
+        return "file" to type
     }
 
     /** False for Anchor's own files, which a share must not read. */
@@ -138,7 +141,11 @@ class ShareIntake(context: Context, shared: SharedIntent, private val onChange: 
         val reason = try {
             val raw = File(staging, "${item.id}.part")
             copyCapped(uri, raw)
-            copied = if (kind == "picture") picture(item.id, raw, name) else audio(item.id, raw, mime, name)
+            copied = when (kind) {
+                "picture" -> picture(item.id, raw, name)
+                "audio" -> audio(item.id, raw, mime, name)
+                else -> genericFile(item.id, raw, mime, name)
+            }
             null
         } catch (_: TooBig) {
             Skip.tooBig
@@ -223,6 +230,14 @@ class ShareIntake(context: Context, shared: SharedIntent, private val onChange: 
             null
         }
         return Copied(file.name, mime, name.ifEmpty { file.name }, durationMs)
+    }
+
+    private fun genericFile(id: String, raw: File, mime: String, name: String): Copied {
+        val ext = name.substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() }
+            ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            ?: "bin"
+        val file = rename(raw, "$id.$ext")
+        return Copied(file.name, mime, name.ifEmpty { file.name }, null)
     }
 
     private fun rename(raw: File, name: String): File {

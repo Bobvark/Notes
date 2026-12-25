@@ -1,13 +1,13 @@
 "use client";
 
-import { CircleAlert, Pause, Play, X } from "lucide-react";
+import { CircleAlert, Download, FileText, Pause, Play, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useAttachmentBlob } from "../../hooks/use-attachment-blob";
 import type { NoteAttachment } from "../../types";
 
-export type Kind = "image" | "audio";
+export type Kind = "image" | "audio" | "file";
 
 export interface Upload {
   key: string;
@@ -273,6 +273,82 @@ export function VoiceCard({
   );
 }
 
+export function FileCard({
+  noteId,
+  attachment,
+  moving,
+  onPointerDown,
+  onKeyDown,
+  onDelete,
+}: TileProps) {
+  const t = useTranslations();
+  const { blobUrl, error, retry } = useAttachmentBlob(noteId, attachment.id);
+  const name = attachment.originalFilename;
+  const sizeKb = Math.max(1, Math.round(attachment.fileSize / 1024));
+  const sizeLabel =
+    sizeKb >= 1024
+      ? `${(attachment.fileSize / (1024 * 1024)).toFixed(1)} MB`
+      : `${sizeKb} KB`;
+
+  const download = () => {
+    if (!blobUrl) return;
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = name;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  return (
+    <div
+      className={cn("att-audio", error ? "st-failed" : blobUrl ? "st-ready" : "st-loading")}
+      data-flip={attachment.id}
+      data-id={attachment.id}
+      data-group="file"
+      data-moving={moving || undefined}
+      onPointerDown={onPointerDown}
+    >
+      <div className="aa-top">
+        <button
+          type="button"
+          className="play"
+          aria-label={name}
+          onClick={() => (error ? retry() : download())}
+          onKeyDown={onKeyDown}
+          disabled={!blobUrl && !error}
+        >
+          {blobUrl ? <Download aria-hidden /> : <FileText aria-hidden />}
+        </button>
+        <div className="aa-meta">
+          <span className="aa-name">{name}</span>
+          <span className="a-time">{sizeLabel}</span>
+        </div>
+      </div>
+      {error && (
+        <span className="a-fail">
+          {t("attachmentUploadFailed")}
+          <button type="button" onClick={retry}>
+            {t("commonRetry")}
+          </button>
+        </span>
+      )}
+      {onDelete && (
+        <button
+          type="button"
+          className="t-x"
+          aria-label={t("attachmentDeleteName", { name })}
+          onClick={onDelete}
+        >
+          <X aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function UploadTile({
   upload,
   onRetry,
@@ -298,7 +374,7 @@ export function UploadTile({
       <X aria-hidden />
     </button>
   );
-  if (upload.kind === "audio")
+  if (upload.kind === "audio" || upload.kind === "file")
     return (
       <div
         className={cn(
