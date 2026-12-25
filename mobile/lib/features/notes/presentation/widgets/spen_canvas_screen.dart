@@ -83,6 +83,8 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
   final List<_InkStroke> _redoStack = [];
   _InkStroke? _activeStroke;
   int? _activePointer;
+  bool _isErasingGesture = false;
+  Offset? _eraserPos;
 
   Color _selectedColor = _penColors.first.color;
   double _selectedWidth = _penWidths[1];
@@ -153,24 +155,95 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
     return 0.7;
   }
 
+  bool _isStylusButtonErase(PointerEvent event) {
+    if (event.kind == PointerDeviceKind.invertedStylus) return true;
+    if (event.kind == PointerDeviceKind.stylus) {
+      return (event.buttons &
+              (kPrimaryStylusButton | kSecondaryStylusButton)) !=
+          0;
+    }
+    return false;
+  }
+
+  double _distToSegmentSq(Offset p, Offset a, Offset b) {
+    final ab = b - a;
+    final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
+    if (lenSq == 0) {
+      final d = p - a;
+      return d.dx * d.dx + d.dy * d.dy;
+    }
+    final t = (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq)
+        .clamp(0.0, 1.0);
+    final proj = Offset(a.dx + t * ab.dx, a.dy + t * ab.dy);
+    final d = p - proj;
+    return d.dx * d.dx + d.dy * d.dy;
+  }
+
+  bool _strokeHitBy(_InkStroke stroke, Offset pos) {
+    final radius = 14.0 + stroke.baseWidth * 0.6;
+    final rSq = radius * radius;
+    final pts = stroke.points;
+    if (pts.isEmpty) return false;
+    if (pts.length == 1) {
+      final d = pos - pts.first.offset;
+      return d.dx * d.dx + d.dy * d.dy <= rSq;
+    }
+    for (var i = 0; i < pts.length - 1; i++) {
+      if (_distToSegmentSq(pos, pts[i].offset, pts[i + 1].offset) <= rSq) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _eraseStrokesNear(Offset pos) {
+    final hit = <_InkStroke>[];
+    for (final stroke in _strokes) {
+      if (_strokeHitBy(stroke, pos)) hit.add(stroke);
+    }
+    if (hit.isEmpty) return;
+    Haptics.selection();
+    _strokes.removeWhere(hit.contains);
+    _redoStack.addAll(hit);
+  }
+
   void _onPointerDown(PointerDownEvent event) {
     if (!_acceptsPointer(event) || _activePointer != null) return;
     _activePointer = event.pointer;
-    final useEraser =
-        _isEraser || event.kind == PointerDeviceKind.invertedStylus;
+    final useEraser = _isEraser || _isStylusButtonErase(event);
+    _isErasingGesture = useEraser;
+    if (useEraser) {
+      setState(() {
+        _eraserPos = event.localPosition;
+        _eraseStrokesNear(event.localPosition);
+      });
+      return;
+    }
     setState(() {
       _redoStack.clear();
       _activeStroke = _InkStroke(
         color: _selectedColor,
-        baseWidth: useEraser ? _selectedWidth * 3.2 : _selectedWidth,
-        isEraser: useEraser,
+        baseWidth: _selectedWidth,
+        isEraser: false,
         points: [_InkPoint(event.localPosition, _pressureOf(event))],
       );
     });
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _activePointer || _activeStroke == null) return;
+    if (event.pointer != _activePointer) return;
+    if (!_isErasingGesture && _isStylusButtonErase(event)) {
+      _isErasingGesture = true;
+      _activeStroke = null;
+    }
+    if (_isErasingGesture) {
+      setState(() {
+        _eraserPos = event.localPosition;
+        _eraseStrokesNear(event.localPosition);
+      });
+      return;
+    }
+    if (_activeStroke == null) return;
     setState(() {
       _activeStroke!.points.add(
         _InkPoint(event.localPosition, _pressureOf(event)),
@@ -190,10 +263,19 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
 
   void _finishStroke() {
     _activePointer = null;
+    final wasErasing = _isErasingGesture;
+    _isErasingGesture = false;
     final stroke = _activeStroke;
-    if (stroke == null) return;
+    if (wasErasing || stroke == null) {
+      setState(() {
+        _activeStroke = null;
+        _eraserPos = null;
+      });
+      return;
+    }
     setState(() {
       _activeStroke = null;
+      _eraserPos = null;
       if (stroke.points.isNotEmpty) {
         _strokes.add(stroke);
       }
@@ -368,6 +450,7 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
                       backgroundImage: _backgroundImage,
                       paperStyle: _isMarkup ? PaperStyle.blank : _paperStyle,
                       isMarkup: _isMarkup,
+                      eraserPos: _eraserPos,
                     ),
                   ),
                 );
@@ -529,6 +612,7 @@ class _CanvasPainter extends CustomPainter {
     required this.backgroundImage,
     required this.paperStyle,
     required this.isMarkup,
+    this.eraserPos,
   });
 
   final List<_InkStroke> strokes;
@@ -536,6 +620,7 @@ class _CanvasPainter extends CustomPainter {
   final ui.Image? backgroundImage;
   final PaperStyle paperStyle;
   final bool isMarkup;
+  final Offset? eraserPos;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -598,6 +683,14 @@ class _CanvasPainter extends CustomPainter {
       _drawStroke(canvas, activeStroke!);
     }
     canvas.restore();
+
+    if (eraserPos != null) {
+      final ring = Paint()
+        ..color = isMarkup ? Colors.white70 : Colors.black54
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5;
+      canvas.drawCircle(eraserPos!, 14, ring);
+    }
   }
 
   void _drawStroke(Canvas canvas, _InkStroke stroke) {
