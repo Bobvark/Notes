@@ -690,7 +690,6 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
   }
 
   Future<void> _scanDocumentAndOcr() async {
-    final l10n = context.l10n;
     try {
       final scan = await DocumentScannerService.scanAndOcr();
       if (scan == null || !mounted) return;
@@ -718,11 +717,11 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
             : 'Scan added to note',
         kind: SnackbarKind.success,
       );
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         AppSnackbar.show(
           context,
-          l10n.attachmentPictureAddFailed,
+          'Scan failed: $e',
           kind: SnackbarKind.error,
         );
       }

@@ -1,12 +1,17 @@
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image_picker/image_picker.dart';
 
 typedef ScanResult = ({List<String> imagePaths, String ocrText});
 
 abstract final class DocumentScannerService {
-  /// Launches the paper-framing document scanner and runs offline OCR on each
-  /// scanned page. Returns `null` if cancelled.
+  /// Launches the paper-framing document scanner (with camera fallback if Play
+  /// Services' document scanner module is unavailable) and runs offline OCR on
+  /// each page. Returns `null` if cancelled.
   static Future<ScanResult?> scanAndOcr() async {
+    List<String>? images;
+
     final scanner = DocumentScanner(
       options: DocumentScannerOptions(
         documentFormats: {DocumentFormat.jpeg},
@@ -15,14 +20,26 @@ abstract final class DocumentScannerService {
         pageLimit: 10,
       ),
     );
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
 
     try {
       final result = await scanner.scanDocument();
-      final images = result.images;
-      if (images == null || images.isEmpty) return null;
+      images = result.images;
+    } on PlatformException catch (e) {
+      final msg = (e.message ?? '').toLowerCase();
+      if (msg.contains('cancel')) return null;
+      // Fallback to standard camera capture + OCR if GMS doc scanner fails to start.
+      final photo = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (photo == null) return null;
+      images = [photo.path];
+    } finally {
+      await scanner.close();
+    }
 
-      final buffer = StringBuffer();
+    if (images == null || images.isEmpty) return null;
+
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    final buffer = StringBuffer();
+    try {
       for (final imagePath in images) {
         try {
           final input = InputImage.fromFilePath(imagePath);
@@ -36,11 +53,10 @@ abstract final class DocumentScannerService {
           // Keep the scanned image even if OCR fails on a page.
         }
       }
-
-      return (imagePaths: images, ocrText: buffer.toString().trim());
     } finally {
-      await scanner.close();
       await recognizer.close();
     }
+
+    return (imagePaths: images, ocrText: buffer.toString().trim());
   }
 }
