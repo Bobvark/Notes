@@ -13,6 +13,7 @@ import '../../../../core/theme/tokens/anchor_tokens.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../data/repository/attachment_file_provider.dart';
+import '../../data/repository/note_attachments_repository.dart';
 import '../../domain/note_attachment.dart';
 import 'attachment_tile.dart';
 import 'note_surface.dart';
@@ -66,6 +67,13 @@ class _FileCardState extends ConsumerState<FileCard> {
   Future<void> _open() async {
     if (_opening) return;
     Haptics.light();
+    if (widget.attachment.isUploadFailed) {
+      await ref.read(noteAttachmentsRepositoryProvider).retryFailedUploads();
+      if (mounted) {
+        AppSnackbar.show(context, 'Retrying upload…', kind: SnackbarKind.info);
+      }
+      return;
+    }
     setState(() => _opening = true);
     try {
       final path = await ref.read(
@@ -163,13 +171,19 @@ class _FileCardState extends ConsumerState<FileCard> {
                       ),
                     ),
                     Text(
-                      widget.attachment.isPdf
+                      widget.attachment.isUploadFailed
+                          ? 'Upload failed • Tap to retry'
+                          : widget.attachment.isPendingUpload
+                          ? '${_formatSize(widget.attachment.fileSize)} • Pending sync'
+                          : widget.attachment.isPdf
                           ? 'PDF • ${_formatSize(widget.attachment.fileSize)} • Tap to view/markup'
                           : _formatSize(widget.attachment.fileSize),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.footnote.copyWith(
-                        color: widget.appearance.colors.muted,
+                        color: widget.attachment.isUploadFailed
+                            ? colors.danger
+                            : widget.appearance.colors.muted,
                       ),
                     ),
                   ],

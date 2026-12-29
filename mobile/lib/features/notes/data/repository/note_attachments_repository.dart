@@ -362,6 +362,30 @@ class NoteAttachmentsRepository {
     return localId;
   }
 
+  /// Re-queues any attachments previously marked `upload_failed` so they retry.
+  Future<void> retryFailedUploads() async {
+    final updated =
+        await (_db.update(_db.noteAttachments)..where(
+              (tbl) => tbl.syncStatus.equals(
+                AttachmentSyncStatus.uploadFailed.dbValue,
+              ),
+            ))
+            .write(
+              NoteAttachmentsCompanion(
+                syncStatus: drift.Value(
+                  AttachmentSyncStatus.pendingUpload.dbValue,
+                ),
+              ),
+            );
+    if (updated > 0) {
+      AppLogger.instance.info(
+        LogTags.attachments,
+        'Re-queued $updated failed attachment upload(s)',
+      );
+      scheduleAppSync(trigger: 'AttachmentsRepo.retryFailed');
+    }
+  }
+
   /// Replaces an existing attachment with an updated file (e.g. edited paper note).
   Future<String> replaceAttachment(
     String noteId,

@@ -355,8 +355,14 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
           ? null
           : PullToRefresh(
               isOnline: () => ref.read(isOnlineProvider),
-              onSync: () =>
-                  ref.read(syncManagerProvider.notifier).requestSync(),
+              onSync: () {
+                unawaited(
+                  ref
+                      .read(noteAttachmentsRepositoryProvider)
+                      .retryFailedUploads(),
+                );
+                return ref.read(syncManagerProvider.notifier).requestSync();
+              },
             ),
       slivers: [
         NotesBoard(
