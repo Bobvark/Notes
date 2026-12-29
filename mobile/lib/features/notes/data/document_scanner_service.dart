@@ -9,7 +9,7 @@ abstract final class DocumentScannerService {
   static Future<ScanResult?> scanAndOcr() async {
     final scanner = DocumentScanner(
       options: DocumentScannerOptions(
-        documentFormat: DocumentFormat.jpeg,
+        documentFormats: {DocumentFormat.jpeg},
         mode: ScannerMode.full,
         isGalleryImport: true,
         pageLimit: 10,
