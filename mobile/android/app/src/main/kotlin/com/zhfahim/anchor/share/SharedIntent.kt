@@ -14,9 +14,10 @@ class SharedIntent(val subject: String, val text: String, val uris: List<Uri>, v
                 ?: intent.getCharSequenceExtra(Intent.EXTRA_TITLE)?.toString()
                 ?: ""
             val isMultiple = action == Intent.ACTION_SEND_MULTIPLE
-            // Some apps share styled text.
+            // Some apps share styled text, and SEND_MULTIPLE may pass a single EXTRA_TEXT.
             val texts = if (isMultiple) {
-                intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT)?.map { it.toString() }.orEmpty()
+                intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT)?.map { it.toString() }
+                    ?: listOfNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
             } else {
                 listOfNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
             }

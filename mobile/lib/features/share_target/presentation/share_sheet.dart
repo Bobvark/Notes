@@ -166,23 +166,24 @@ class _ShareSheetState extends State<ShareSheet> {
       final canSave =
           _hasContent && (!_pickExisting || _targetNoteId != null);
       body = [
-        if (existingNotes.isNotEmpty)
-          _padded(
-            _DestinationPicker(
-              notes: existingNotes,
-              pickExisting: _pickExisting,
-              selectedNoteId: _targetNoteId,
-              filter: _noteFilter,
-              onModeChanged: (existing) => setState(() {
-                _pickExisting = existing;
-                if (existing && _targetNoteId == null && existingNotes.isNotEmpty) {
-                  _targetNoteId = existingNotes.first.id;
-                }
-              }),
-              onFilterChanged: (q) => setState(() => _noteFilter = q),
-              onSelectNote: (id) => setState(() => _targetNoteId = id),
-            ),
+        _padded(
+          _DestinationPicker(
+            notes: existingNotes,
+            pickExisting: _pickExisting,
+            selectedNoteId: _targetNoteId,
+            filter: _noteFilter,
+            onModeChanged: (existing) => setState(() {
+              _pickExisting = existing;
+              if (existing &&
+                  _targetNoteId == null &&
+                  existingNotes.isNotEmpty) {
+                _targetNoteId = existingNotes.first.id;
+              }
+            }),
+            onFilterChanged: (q) => setState(() => _noteFilter = q),
+            onSelectNote: (id) => setState(() => _targetNoteId = id),
           ),
+        ),
         _padded(
           _DraftCard(
             title: _title,
@@ -296,46 +297,58 @@ class _DestinationPicker extends StatelessWidget {
           ],
         ),
         if (pickExisting) ...[
-          TextField(
-            onChanged: onFilterChanged,
-            decoration: InputDecoration(
-              hintText: 'Search notes…',
-              prefixIcon: const Icon(LucideIcons.search, size: 16),
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AnchorTokens.radiusTile),
+          if (notes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Open Anchor once to load your notes list.',
+                style: AppTypography.footnote.copyWith(color: colors.appMuted),
+              ),
+            )
+          else ...[
+            TextField(
+              onChanged: onFilterChanged,
+              decoration: InputDecoration(
+                hintText: 'Search notes…',
+                prefixIcon: const Icon(LucideIcons.search, size: 16),
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AnchorTokens.radiusTile),
+                ),
               ),
             ),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 150),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: filtered.length,
-              itemBuilder: (context, i) {
-                final note = filtered[i];
-                final selected = note.id == selectedNoteId;
-                final title = note.title.trim().isEmpty
-                    ? context.l10n.noteUntitled
-                    : note.title;
-                return ListTile(
-                  dense: true,
-                  selected: selected,
-                  leading: Icon(
-                    selected ? LucideIcons.circleCheck : LucideIcons.stickyNote,
-                    size: 18,
-                    color: selected ? colors.accentStrong : colors.appMuted,
-                  ),
-                  title: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => onSelectNote(note.id),
-                );
-              },
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 150),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: filtered.length,
+                itemBuilder: (context, i) {
+                  final note = filtered[i];
+                  final selected = note.id == selectedNoteId;
+                  final title = note.title.trim().isEmpty
+                      ? context.l10n.noteUntitled
+                      : note.title;
+                  return ListTile(
+                    dense: true,
+                    selected: selected,
+                    leading: Icon(
+                      selected
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.stickyNote,
+                      size: 18,
+                      color: selected ? colors.accentStrong : colors.appMuted,
+                    ),
+                    title: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => onSelectNote(note.id),
+                  );
+                },
+              ),
             ),
-          ),
+          ],
         ],
       ],
     );
