@@ -29,6 +29,7 @@ import '../../settings/presentation/editor_preferences_controller.dart';
 import '../../tags/domain/tag.dart';
 import '../../tags/presentation/tags_controller.dart';
 import '../../tags/presentation/widgets/tag_sheets.dart';
+import '../data/document_scanner_service.dart';
 import '../data/repository/attachment_file_provider.dart';
 import '../data/repository/note_attachments_repository.dart';
 import '../data/repository/note_shares_repository.dart';
@@ -639,6 +640,10 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     final picked = await showAddSheet(context, start: start);
     if (picked == null || !mounted) return;
     var file = picked;
+    if (file.path == '__scan_doc__') {
+      await _scanDocumentAndOcr();
+      return;
+    }
     if (file.path == '__paper_note__') {
       final paperPath = await showSpenCanvasScreen(
         context,
@@ -679,6 +684,46 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         AppSnackbar.show(
           context,
           attachmentAddFailedLabel(kind, l10n),
+          kind: SnackbarKind.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _scanDocumentAndOcr() async {
+    final l10n = context.l10n;
+    try {
+      final scan = await DocumentScannerService.scanAndOcr();
+      if (scan == null || !mounted) return;
+      final attachments = ref.read(noteAttachmentsRepositoryProvider);
+      _draft.fileAdded();
+      final id = _draft.noteId ?? await _draft.createNote();
+      for (var i = 0; i < scan.imagePaths.length; i++) {
+        final imgPath = scan.imagePaths[i];
+        await attachments.checkSize(imgPath);
+        await attachments.addAttachment(
+          id,
+          imgPath,
+          'image/jpeg',
+          'scan_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.jpg',
+        );
+      }
+      if (scan.ocrText.isNotEmpty) {
+        _editor?.appendText(scan.ocrText);
+      }
+      if (!mounted) return;
+      AppSnackbar.show(
+        context,
+        scan.ocrText.isNotEmpty
+            ? 'Scan added with OCR text'
+            : 'Scan added to note',
+        kind: SnackbarKind.success,
+      );
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.show(
+          context,
+          l10n.attachmentPictureAddFailed,
           kind: SnackbarKind.error,
         );
       }

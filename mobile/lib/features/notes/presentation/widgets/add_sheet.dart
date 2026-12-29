@@ -407,6 +407,18 @@ class _AddSheetState extends State<_AddSheet> {
                         )),
                       ),
                     ),
+                    _OptionRow(
+                      first: _Option(
+                        icon: LucideIcons.scanText,
+                        label: 'Scan doc (OCR)',
+                        onTap: () => Navigator.of(context).pop<AddedFile>((
+                          path: '__scan_doc__',
+                          mime: 'image/jpeg',
+                          name: 'scan.jpg',
+                        )),
+                      ),
+                      second: const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               ),

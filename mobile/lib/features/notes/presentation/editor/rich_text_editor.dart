@@ -139,6 +139,16 @@ class RichTextEditorState extends State<RichTextEditor>
 
   QuillController get controller => _controller;
 
+  void appendText(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final len = _controller.document.length;
+    final insertAt = len > 0 ? len - 1 : 0;
+    final prefix = insertAt > 0 ? '\n\n' : '';
+    _controller.document.insert(insertAt, '$prefix$trimmed');
+    _checkBlank();
+  }
+
   @visibleForTesting
   ChecklistDragController get checklistDrag => _drag;
 
