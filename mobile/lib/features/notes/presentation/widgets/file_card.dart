@@ -182,7 +182,7 @@ class _FileCardState extends ConsumerState<FileCard> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.footnote.copyWith(
                         color: widget.attachment.isUploadFailed
-                            ? colors.danger
+                            ? const Color(0xFFD32F2F)
                             : widget.appearance.colors.muted,
                       ),
                     ),
