@@ -290,8 +290,16 @@ export function FileCard({
       ? `${(attachment.fileSize / (1024 * 1024)).toFixed(1)} MB`
       : `${sizeKb} KB`;
 
-  const download = () => {
+  const isPdf =
+    attachment.mimeType === "application/pdf" ||
+    name.toLowerCase().endsWith(".pdf");
+
+  const openOrDownload = () => {
     if (!blobUrl) return;
+    if (isPdf) {
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     const link = document.createElement("a");
     link.href = blobUrl;
     link.download = name;
@@ -316,11 +324,11 @@ export function FileCard({
           type="button"
           className="play"
           aria-label={name}
-          onClick={() => (error ? retry() : download())}
+          onClick={() => (error ? retry() : openOrDownload())}
           onKeyDown={onKeyDown}
           disabled={!blobUrl && !error}
         >
-          {blobUrl ? <Download aria-hidden /> : <FileText aria-hidden />}
+          {blobUrl && !isPdf ? <Download aria-hidden /> : <FileText aria-hidden />}
         </button>
         <div className="aa-meta">
           <span className="aa-name">{name}</span>
