@@ -30,7 +30,22 @@ class ShareImporter {
         continue;
       }
       try {
-        if (await notes.getNote(entry.id) == null) {
+        final targetId = entry.targetNoteId;
+        final existing =
+            targetId != null ? await notes.getNote(targetId) : null;
+        final destinationId = existing?.id ?? entry.id;
+
+        if (existing != null) {
+          final updatedContent = appendShareNoteContent(
+            existing.content,
+            title: entry.title,
+            text: entry.text,
+            link: entry.link,
+          );
+          if (updatedContent != existing.content) {
+            await notes.updateNote(existing.copyWith(content: updatedContent));
+          }
+        } else if (await notes.getNote(entry.id) == null) {
           final tagIds = {for (final tag in await tags.getTags()) tag.id};
           await notes.createNote(
             Note(
@@ -50,7 +65,7 @@ class ShareImporter {
           if (!await file.exists()) continue;
           try {
             await attachments.addAttachment(
-              entry.id,
+              destinationId,
               file.path,
               shared.mime,
               shared.name,
@@ -58,7 +73,7 @@ class ShareImporter {
           } on AttachmentTooBigException {
             AppLogger.instance.warn(
               LogTags.shareTarget,
-              'skipped a file over the size limit id=${entry.id}',
+              'skipped a file over the size limit id=$destinationId',
             );
           }
           await file.delete();

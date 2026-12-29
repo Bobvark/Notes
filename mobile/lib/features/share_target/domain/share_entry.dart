@@ -4,6 +4,7 @@ class ShareEntry {
     required this.id,
     required this.userId,
     required this.savedAt,
+    this.targetNoteId,
     this.title = '',
     this.text = '',
     this.link,
@@ -13,10 +14,13 @@ class ShareEntry {
 
   static const version = 1;
 
-  /// Also the note's id.
+  /// Also the note's id when creating a new note.
   final String id;
   final String userId;
   final DateTime savedAt;
+
+  /// When non-null, appends to this existing note instead of creating a new one.
+  final String? targetNoteId;
   final String title;
   final String text;
 
@@ -30,6 +34,7 @@ class ShareEntry {
     'id': id,
     'userId': userId,
     'savedAt': savedAt.toUtc().toIso8601String(),
+    'targetNoteId': targetNoteId,
     'title': title,
     'text': text,
     'link': link,
@@ -49,10 +54,13 @@ class ShareEntry {
       return null;
     }
     final link = json['link'];
+    final targetNoteId = json['targetNoteId'];
     return ShareEntry(
       id: id,
       userId: userId,
       savedAt: savedAt,
+      targetNoteId:
+          targetNoteId is String && targetNoteId.isNotEmpty ? targetNoteId : null,
       title: _string(json['title']),
       text: _string(json['text']),
       link: link is String && link.isNotEmpty ? link : null,

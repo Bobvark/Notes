@@ -10,6 +10,8 @@ import '../../../core/session/active_user_id_provider.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../notes/data/repository/note_attachments_repository.dart';
 import '../../notes/data/repository/notes_repository.dart';
+import '../../notes/domain/note.dart';
+import '../../notes/presentation/notes_controller.dart';
 import '../../settings/presentation/theme_preferences_controller.dart';
 import '../../tags/data/repository/tags_repository.dart';
 import '../../tags/domain/tag.dart';
@@ -80,12 +82,20 @@ class ShareContextSync extends _$ShareContextSync {
         ? const <Tag>[]
         : ref.watch(tagsControllerProvider).value;
     if (tags == null) return;
+    final notes = userId == null
+        ? const <Note>[]
+        : ref.watch(allActiveNotesProvider).value ?? const <Note>[];
 
     final context = ShareContext(
       userId: userId,
       themeMode: ref.watch(themeModeControllerProvider),
       density: ref.watch(displayDensityControllerProvider),
       tags: sortTagsByName(tags.where((tag) => !tag.isDeleted)),
+      notes: [
+        for (final note in notes)
+          if (note.canEdit && !note.isTrashed)
+            (id: note.id, title: note.title),
+      ],
     );
     _throttle?.cancel();
     _throttle = Timer(const Duration(milliseconds: 300), () => _write(context));

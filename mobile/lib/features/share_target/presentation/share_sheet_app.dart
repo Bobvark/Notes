@@ -123,6 +123,7 @@ class _SheetHostState extends State<_SheetHost> {
         id: _app.intake.id,
         userId: userId,
         savedAt: DateTime.now(),
+        targetNoteId: draft.targetNoteId,
         title: draft.title,
         text: draft.text,
         link: draft.link,

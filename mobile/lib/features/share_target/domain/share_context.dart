@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/display_density.dart';
 import '../../tags/domain/tag.dart';
 
+typedef ShareNoteTarget = ({String id, String title});
+
 /// Saved as `context.json`; keep `ShareFolder.swift` in step.
 class ShareContext {
   const ShareContext({
@@ -10,6 +12,7 @@ class ShareContext {
     this.themeMode = ThemeMode.system,
     this.density = DisplayDensity.standard,
     this.tags = const [],
+    this.notes = const [],
   });
 
   static const version = 1;
@@ -22,6 +25,9 @@ class ShareContext {
   /// In name order.
   final List<Tag> tags;
 
+  /// Editable notes in recent order.
+  final List<ShareNoteTarget> notes;
+
   Map<String, Object?> toJson() => {
     'version': version,
     'userId': userId,
@@ -31,12 +37,16 @@ class ShareContext {
       for (final tag in tags)
         {'id': tag.id, 'name': tag.name, 'color': tag.color},
     ],
+    'notes': [
+      for (final note in notes) {'id': note.id, 'title': note.title},
+    ],
   };
 
   static ShareContext fromJson(Object? json) {
     if (json is! Map<String, Object?>) return const ShareContext();
     final userId = json['userId'];
     final tags = json['tags'];
+    final notes = json['notes'];
     return ShareContext(
       userId: userId is String && userId.isNotEmpty ? userId : null,
       themeMode:
@@ -56,6 +66,12 @@ class ShareContext {
                   _ => null,
                 },
               ),
+      ],
+      notes: [
+        if (notes is List)
+          for (final note in notes)
+            if (note case {'id': final String id, 'title': final String title})
+              (id: id, title: title),
       ],
     );
   }

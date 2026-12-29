@@ -39,3 +39,45 @@ String? shareNoteContent(String text, {String? link}) {
   insert('\n');
   return jsonEncode({'ops': ops});
 }
+
+/// Appends shared title/text/link onto an existing note's Quill Delta JSON.
+String? appendShareNoteContent(
+  String? existingContent, {
+  String title = '',
+  String text = '',
+  String? link,
+}) {
+  final combinedText = [
+    if (title.trim().isNotEmpty) title.trim(),
+    if (text.trim().isNotEmpty) text.trimRight(),
+  ].join('\n');
+  final additionJson = shareNoteContent(combinedText, link: link);
+  if (additionJson == null) return existingContent;
+
+  final additionOps =
+      (jsonDecode(additionJson)['ops'] as List).cast<Map<String, Object?>>();
+
+  if (existingContent == null || existingContent.trim().isEmpty) {
+    return additionJson;
+  }
+
+  try {
+    final decoded = jsonDecode(existingContent);
+    if (decoded is Map && decoded['ops'] is List) {
+      final ops = List<Map<String, Object?>>.from(
+        (decoded['ops'] as List).map((e) => Map<String, Object?>.from(e as Map)),
+      );
+      ops.add({'insert': '\n'});
+      ops.addAll(additionOps);
+      return jsonEncode({'ops': ops});
+    }
+  } catch (_) {}
+
+  final plain = existingContent.trimRight();
+  return jsonEncode({
+    'ops': [
+      if (plain.isNotEmpty) {'insert': '$plain\n\n'},
+      ...additionOps,
+    ],
+  });
+}

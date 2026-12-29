@@ -26,6 +26,7 @@ import '../data/share_sheet_channel.dart';
 import '../domain/share_context.dart';
 
 typedef ShareDraft = ({
+  String? targetNoteId,
   String title,
   String text,
   String? link,
@@ -56,6 +57,9 @@ class _ShareSheetState extends State<ShareSheet> {
   late final _text = TextEditingController(text: widget.intake.text);
   final Set<String> _tagIds = {};
   final Set<String> _removed = {};
+  String? _targetNoteId;
+  bool _pickExisting = false;
+  String _noteFilter = '';
   bool _isSaving = false;
 
   SharedIntake get _intake => widget.intake;
@@ -102,6 +106,7 @@ class _ShareSheetState extends State<ShareSheet> {
     }
     if (!mounted) return;
     await widget.onSave((
+      targetNoteId: _pickExisting ? _targetNoteId : null,
       title: _title.text,
       text: _text.text,
       link: _intake.link,
@@ -157,7 +162,27 @@ class _ShareSheetState extends State<ShareSheet> {
       actions = [AppButton(label: l10n.commonClose, onPressed: close)];
     } else {
       final tags = widget.shareContext.tags;
+      final existingNotes = widget.shareContext.notes;
+      final canSave =
+          _hasContent && (!_pickExisting || _targetNoteId != null);
       body = [
+        if (existingNotes.isNotEmpty)
+          _padded(
+            _DestinationPicker(
+              notes: existingNotes,
+              pickExisting: _pickExisting,
+              selectedNoteId: _targetNoteId,
+              filter: _noteFilter,
+              onModeChanged: (existing) => setState(() {
+                _pickExisting = existing;
+                if (existing && _targetNoteId == null && existingNotes.isNotEmpty) {
+                  _targetNoteId = existingNotes.first.id;
+                }
+              }),
+              onFilterChanged: (q) => setState(() => _noteFilter = q),
+              onSelectNote: (id) => setState(() => _targetNoteId = id),
+            ),
+          ),
         _padded(
           _DraftCard(
             title: _title,
@@ -168,7 +193,7 @@ class _ShareSheetState extends State<ShareSheet> {
             onRemove: (file) => setState(() => _removed.add(file.id)),
           ),
         ),
-        if (tags.isNotEmpty)
+        if (!_pickExisting && tags.isNotEmpty)
           _TagChoices(
             tags: tags,
             selected: _tagIds,
@@ -188,7 +213,7 @@ class _ShareSheetState extends State<ShareSheet> {
         AppButton(
           label: l10n.commonSave,
           isBusy: _isSaving,
-          onPressed: _hasContent && !_isSaving ? _save : null,
+          onPressed: canSave && !_isSaving ? _save : null,
         ),
       ];
     }
@@ -216,6 +241,105 @@ class _ShareSheetState extends State<ShareSheet> {
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: child,
   );
+}
+
+class _DestinationPicker extends StatelessWidget {
+  const _DestinationPicker({
+    required this.notes,
+    required this.pickExisting,
+    required this.selectedNoteId,
+    required this.filter,
+    required this.onModeChanged,
+    required this.onFilterChanged,
+    required this.onSelectNote,
+  });
+
+  final List<ShareNoteTarget> notes;
+  final bool pickExisting;
+  final String? selectedNoteId;
+  final String filter;
+  final ValueChanged<bool> onModeChanged;
+  final ValueChanged<String> onFilterChanged;
+  final ValueChanged<String> onSelectNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.anchor;
+    final query = filter.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? notes
+        : [
+            for (final n in notes)
+              if (n.title.toLowerCase().contains(query)) n,
+          ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                label: const Center(child: Text('New note')),
+                selected: !pickExisting,
+                onSelected: (_) => onModeChanged(false),
+              ),
+            ),
+            Expanded(
+              child: ChoiceChip(
+                label: const Center(child: Text('Add to note')),
+                selected: pickExisting,
+                onSelected: (_) => onModeChanged(true),
+              ),
+            ),
+          ],
+        ),
+        if (pickExisting) ...[
+          TextField(
+            onChanged: onFilterChanged,
+            decoration: InputDecoration(
+              hintText: 'Search notes…',
+              prefixIcon: const Icon(LucideIcons.search, size: 16),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AnchorTokens.radiusTile),
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 150),
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: filtered.length,
+              itemBuilder: (context, i) {
+                final note = filtered[i];
+                final selected = note.id == selectedNoteId;
+                final title = note.title.trim().isEmpty
+                    ? context.l10n.noteUntitled
+                    : note.title;
+                return ListTile(
+                  dense: true,
+                  selected: selected,
+                  leading: Icon(
+                    selected ? LucideIcons.circleCheck : LucideIcons.stickyNote,
+                    size: 18,
+                    color: selected ? colors.accentStrong : colors.appMuted,
+                  ),
+                  title: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => onSelectNote(note.id),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _DraftCard extends StatelessWidget {
