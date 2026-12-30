@@ -35,6 +35,7 @@ import '../data/repository/attachment_file_provider.dart';
 import '../data/repository/note_attachments_repository.dart';
 import '../data/repository/note_shares_repository.dart';
 import '../data/repository/notes_repository.dart';
+import '../../share_target/domain/share_note_content.dart';
 import '../domain/note.dart';
 import '../domain/note_attachment.dart';
 import '../domain/note_history.dart';
@@ -52,6 +53,7 @@ import 'widgets/add_sheet.dart';
 import 'widgets/background_sheet.dart';
 import 'widgets/note_attachments_strip.dart';
 import 'widgets/note_bar.dart';
+import 'widgets/note_destination_sheet.dart';
 import 'widgets/note_header.dart';
 import 'widgets/note_more_sheet.dart';
 import 'widgets/note_surface.dart';
@@ -234,6 +236,84 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         unawaited(_showAdd(start: AddStart.recording));
       case NoteStart.paper:
         unawaited(_startWithPaperNote());
+      case NoteStart.scan:
+        unawaited(_startWithScanNote());
+    }
+  }
+
+  Future<void> _startWithScanNote() async {
+    if (_isReadOnly) return;
+    try {
+      final scan = await DocumentScannerService.scanAndOcr();
+      if (scan == null || !mounted) return;
+      final dest = await showNoteDestinationPicker(
+        context,
+        ref,
+        title: 'Save scan',
+      );
+      if (dest == null || !mounted) return;
+
+      final attachments = ref.read(noteAttachmentsRepositoryProvider);
+      if (!dest.isNew && dest.existingNote != null) {
+        final target = dest.existingNote!;
+        for (var i = 0; i < scan.imagePaths.length; i++) {
+          final imgPath = scan.imagePaths[i];
+          await attachments.checkSize(imgPath);
+          await attachments.addAttachment(
+            target.id,
+            imgPath,
+            'image/jpeg',
+            'scan_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.jpg',
+          );
+        }
+        if (scan.ocrText.isNotEmpty) {
+          final updatedContent = appendShareNoteContent(
+            target.content,
+            text: scan.ocrText,
+          );
+          if (updatedContent != target.content) {
+            await ref
+                .read(notesRepositoryProvider)
+                .updateNote(target.copyWith(content: updatedContent));
+          }
+        }
+        if (mounted) {
+          context.go(AppRoutes.note(target.id), extra: target);
+        }
+        return;
+      }
+
+      _draft.fileAdded();
+      final id = _draft.noteId ?? await _draft.createNote();
+      for (var i = 0; i < scan.imagePaths.length; i++) {
+        final imgPath = scan.imagePaths[i];
+        await attachments.checkSize(imgPath);
+        await attachments.addAttachment(
+          id,
+          imgPath,
+          'image/jpeg',
+          'scan_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.jpg',
+        );
+      }
+      if (scan.ocrText.isNotEmpty) {
+        _editor?.appendText(scan.ocrText);
+      }
+      if (!mounted) return;
+      AppSnackbar.show(
+        context,
+        scan.ocrText.isNotEmpty
+            ? 'Scan added with OCR text'
+            : 'Scan added to note',
+        kind: SnackbarKind.success,
+      );
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.show(
+          context,
+          'Scan failed: $e',
+          kind: SnackbarKind.error,
+        );
+      }
     }
   }
 
@@ -241,18 +321,34 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
     if (_isReadOnly) return;
     final paperPath = await showSpenCanvasScreen(context, title: 'Paper Note');
     if (paperPath == null || !mounted) return;
+    final dest = await showNoteDestinationPicker(
+      context,
+      ref,
+      title: 'Save paper note',
+    );
+    if (dest == null || !mounted) return;
+
     final l10n = context.l10n;
     final attachments = ref.read(noteAttachmentsRepositoryProvider);
+    final filename = 'paper_note_${DateTime.now().millisecondsSinceEpoch}.png';
     try {
       await attachments.checkSize(paperPath);
+      if (!dest.isNew && dest.existingNote != null) {
+        final target = dest.existingNote!;
+        await attachments.addAttachment(
+          target.id,
+          paperPath,
+          'image/png',
+          filename,
+        );
+        if (mounted) {
+          context.go(AppRoutes.note(target.id), extra: target);
+        }
+        return;
+      }
       _draft.fileAdded();
       final id = _draft.noteId ?? await _draft.createNote();
-      await attachments.addAttachment(
-        id,
-        paperPath,
-        'image/png',
-        'paper_note_${DateTime.now().millisecondsSinceEpoch}.png',
-      );
+      await attachments.addAttachment(id, paperPath, 'image/png', filename);
       if (!mounted) return;
       final online = ref.read(isOnlineProvider);
       AppSnackbar.show(

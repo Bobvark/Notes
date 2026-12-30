@@ -43,9 +43,24 @@
             <meta-data
               android:name="flutter_deeplinking_enabled"
               android:value="false" />
+            <meta-data
+              android:name="android.app.shortcuts"
+              android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter android:label="Markup in 4Notes">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter android:label="Markup in 4Notes">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content" android:mimeType="image/*"/>
+                <data android:scheme="file" android:mimeType="image/*"/>
             </intent-filter>
         </activity>
         <!-- Another app's share: a see-through screen that shows only the share sheet. -->

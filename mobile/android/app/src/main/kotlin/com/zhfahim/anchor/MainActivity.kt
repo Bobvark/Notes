@@ -3,6 +3,7 @@ package com.zhfahim.anchor
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import com.zhfahim.anchor.appearance.AppearancePlugin
@@ -14,9 +15,13 @@ import com.zhfahim.anchor.widget.WidgetStore
 import com.zhfahim.anchor.widget.WidgetsPlugin
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : TextMenuFlutterActivity() {
     private var lastConfiguration: Configuration? = null
+    private var markupChannel: MethodChannel? = null
+    private var pendingMarkupPath: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // A widget's link opens once. Android brings back a killed app, or one reopened from Recents, with the
@@ -28,6 +33,15 @@ class MainActivity : TextMenuFlutterActivity() {
         super.onCreate(savedInstanceState)
         lastConfiguration = Configuration(resources.configuration)
         preferFastestRefreshRate()
+        if (!isRestored) {
+            handleMarkupIntent(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMarkupIntent(intent)
     }
 
     override fun onResume() {
@@ -53,6 +67,64 @@ class MainActivity : TextMenuFlutterActivity() {
         flutterEngine.plugins.add(AppearancePlugin())
         flutterEngine.plugins.add(ShareFolderPlugin(listens = true))
         flutterEngine.plugins.add(WidgetsPlugin())
+
+        markupChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "anchor/markup_intent",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "takePending") {
+                    val pending = pendingMarkupPath
+                    pendingMarkupPath = null
+                    result.success(pending)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun handleMarkupIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_VIEW) return
+        val uri: Uri? = if (action == Intent.ACTION_SEND) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+        } else {
+            intent.data
+        }
+        if (uri == null) return
+
+        val copiedPath = copyIncomingImage(uri) ?: return
+        val channel = markupChannel
+        if (channel != null) {
+            channel.invokeMethod("onImage", copiedPath)
+        } else {
+            pendingMarkupPath = copiedPath
+        }
+    }
+
+    private fun copyIncomingImage(uri: Uri): String? {
+        return try {
+            val outFile = File(cacheDir, "markup_intent_${System.currentTimeMillis()}.png")
+            contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            if (outFile.length() == 0L) {
+                outFile.delete()
+                return null
+            }
+            outFile.absolutePath
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun preferFastestRefreshRate() {

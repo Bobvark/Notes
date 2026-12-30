@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show DisplayFeatureType;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -44,6 +45,7 @@ import 'widgets/drawer_host.dart';
 import 'widgets/list_title.dart';
 import 'widgets/note_card.dart';
 import 'widgets/note_cards_loading.dart';
+import 'widgets/note_destination_sheet.dart';
 import 'widgets/note_surface.dart';
 import 'widgets/notes_board.dart';
 import 'widgets/notes_bottom_bar.dart';
@@ -71,13 +73,22 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
   bool _fullScreenEditor = false;
   int _newPaneSerial = 0;
 
+  static const _markupChannel = MethodChannel('anchor/markup_intent');
+  bool _handlingMarkupIntent = false;
+
   NoteSelection get _selection => NoteSelection(ref);
 
   @override
   void initState() {
     super.initState();
+    _markupChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onImage' && call.arguments is String) {
+        unawaited(_openIncomingMarkup(call.arguments as String));
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) NoteSurfacePainter.precachePatterns(context);
+      unawaited(_checkPendingMarkupIntent());
     });
     ref.listenManual(
       shouldAskForReminderPermissionsProvider,
@@ -114,6 +125,67 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
       _isBottomBarCompact.value = false;
     }
     return false;
+  }
+
+  Future<void> _checkPendingMarkupIntent() async {
+    try {
+      final path = await _markupChannel.invokeMethod<String>('takePending');
+      if (path != null && path.isNotEmpty && mounted) {
+        await _openIncomingMarkup(path);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openIncomingMarkup(String imagePath) async {
+    if (_handlingMarkupIntent || !mounted) return;
+    _handlingMarkupIntent = true;
+    try {
+      final annotatedPath = await showSpenCanvasScreen(
+        context,
+        backgroundFilePath: imagePath,
+        title: 'Markup',
+      );
+      if (annotatedPath == null || !mounted) return;
+      final dest = await showNoteDestinationPicker(
+        context,
+        ref,
+        title: 'Save markup',
+      );
+      if (dest == null || !mounted) return;
+
+      final attachmentsRepo = ref.read(noteAttachmentsRepositoryProvider);
+      final filename = 'markup_${DateTime.now().millisecondsSinceEpoch}.png';
+      if (!dest.isNew && dest.existingNote != null) {
+        final target = dest.existingNote!;
+        await attachmentsRepo.addAttachment(
+          target.id,
+          annotatedPath,
+          'image/png',
+          filename,
+        );
+        if (mounted) _open(target);
+        return;
+      }
+
+      final notesRepo = ref.read(notesRepositoryProvider);
+      final now = DateTime.now().toUtc();
+      final note = Note(
+        id: const Uuid().v4(),
+        title: 'Markup',
+        createdAt: now,
+        updatedAt: now,
+      );
+      await notesRepo.createNote(note);
+      await attachmentsRepo.addAttachment(
+        note.id,
+        annotatedPath,
+        'image/png',
+        filename,
+      );
+      if (mounted) _open(note);
+    } finally {
+      _handlingMarkupIntent = false;
+    }
   }
 
   void _askForReminderPermissions(bool shouldAsk) {

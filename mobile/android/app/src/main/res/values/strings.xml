@@ -13,6 +13,9 @@
     <string name="widget_quick_note_description">Create a new note in one tap.</string>
     <string name="widget_quick_paper_name">Paper note (S-Pen 1×1)</string>
     <string name="widget_quick_paper_description">Start a quick S-Pen paper note in one tap.</string>
+    <string name="shortcut_new_note">New note</string>
+    <string name="shortcut_paper_note">Paper note</string>
+    <string name="shortcut_scan_note">Scan note</string>
     <string name="widget_reminders_name">Reminders</string>
     <string name="widget_reminders_description">Your next reminders, each in its note’s color.</string>
     <string name="widget_capture_note">Note</string>
