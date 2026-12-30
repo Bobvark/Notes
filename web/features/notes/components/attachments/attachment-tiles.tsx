@@ -312,23 +312,40 @@ export function FileCard({
 
   return (
     <div
-      className={cn("att-audio", error ? "st-failed" : blobUrl ? "st-ready" : "st-loading")}
+      className={cn(
+        "att-audio",
+        error ? "st-failed" : blobUrl ? "st-ready" : "st-loading",
+      )}
       data-flip={attachment.id}
       data-id={attachment.id}
       data-group="file"
       data-moving={moving || undefined}
+      style={{ cursor: blobUrl || error ? "pointer" : undefined }}
       onPointerDown={onPointerDown}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest(".t-x, .a-fail")) return;
+        if (error) retry();
+        else if (blobUrl) openOrDownload();
+      }}
     >
       <div className="aa-top">
         <button
           type="button"
           className="play"
           aria-label={name}
-          onClick={() => (error ? retry() : openOrDownload())}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (error) retry();
+            else openOrDownload();
+          }}
           onKeyDown={onKeyDown}
           disabled={!blobUrl && !error}
         >
-          {blobUrl && !isPdf ? <Download aria-hidden /> : <FileText aria-hidden />}
+          {blobUrl && !isPdf ? (
+            <Download aria-hidden />
+          ) : (
+            <FileText aria-hidden />
+          )}
         </button>
         <div className="aa-meta">
           <span className="aa-name">{name}</span>
