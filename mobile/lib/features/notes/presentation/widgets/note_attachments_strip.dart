@@ -235,22 +235,14 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
           child: all.isEmpty
               ? const SizedBox(width: double.infinity)
               : Padding(
-                  padding: EdgeInsets.only(bottom: context.density.space16),
-                  child: SizedBox(
-                    height: AttachmentTile.height + 8,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding:
-                          const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ) +
-                          context.safeSides,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: tiles.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (_, i) => tiles[i],
-                    ),
+                  padding:
+                      const EdgeInsets.fromLTRB(16, 4, 16, 4) +
+                      EdgeInsets.only(bottom: context.density.space16) +
+                      context.safeSides,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: tiles,
                   ),
                 ),
         );
