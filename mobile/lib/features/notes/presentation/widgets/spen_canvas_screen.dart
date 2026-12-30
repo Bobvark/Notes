@@ -69,10 +69,15 @@ class _SpenCanvasScreen extends StatefulWidget {
 }
 
 class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
+  static const _bluePen = Color(0xFF1565C0);
+
   static const _penColors = <({String label, Color color})>[
     (label: 'Black', color: Color(0xFF1A1A1A)),
-    (label: 'Blue', color: Color(0xFF1565C0)),
+    (label: 'Blue', color: _bluePen),
     (label: 'Red', color: Color(0xFFC62828)),
+    (label: 'Yellow', color: Color(0xFFFBC02D)),
+    (label: 'Green', color: Color(0xFF2E7D32)),
+    (label: 'Purple', color: Color(0xFF7B1FA2)),
   ];
 
   static const _penWidths = <double>[2.2, 4.5, 8.5];
@@ -107,6 +112,7 @@ class _SpenCanvasScreenState extends State<_SpenCanvasScreen> {
   void initState() {
     super.initState();
     if (_isMarkup) {
+      _selectedColor = _bluePen;
       unawaited(_loadBackground());
     }
   }
@@ -607,62 +613,68 @@ class _PenToolbar extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              spacing: 12,
-              children: [
-                for (final item in colors)
-                  GestureDetector(
-                    onTap: () {
-                      Haptics.selection();
-                      onSelectColor(item.color);
-                    },
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: item.color,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: !isEraser && selectedColor == item.color
-                              ? theme.accentStrong
-                              : Colors.white.withValues(alpha: 0.4),
-                          width: !isEraser && selectedColor == item.color
-                              ? 3
-                              : 1.5,
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final item in colors)
+                      GestureDetector(
+                        onTap: () {
+                          Haptics.selection();
+                          onSelectColor(item.color);
+                        },
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: item.color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: !isEraser && selectedColor == item.color
+                                  ? theme.accentStrong
+                                  : Colors.white.withValues(alpha: 0.4),
+                              width: !isEraser && selectedColor == item.color
+                                  ? 3
+                                  : 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    GestureDetector(
+                      onTap: () {
+                        Haptics.selection();
+                        onToggleEraser();
+                      },
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: isEraser
+                              ? theme.accentStrong.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isEraser
+                                ? theme.accentStrong
+                                : theme.appText.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Icon(
+                          LucideIcons.eraser,
+                          size: 18,
+                          color: isEraser ? theme.accentStrong : theme.appText,
                         ),
                       ),
                     ),
-                  ),
-                GestureDetector(
-                  onTap: () {
-                    Haptics.selection();
-                    onToggleEraser();
-                  },
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: isEraser
-                          ? theme.accentStrong.withValues(alpha: 0.16)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isEraser
-                            ? theme.accentStrong
-                            : theme.appText.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    child: Icon(
-                      LucideIcons.eraser,
-                      size: 18,
-                      color: isEraser ? theme.accentStrong : theme.appText,
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
+            const SizedBox(width: 8),
             Row(
-              spacing: 8,
+              spacing: 6,
               children: [
                 for (final w in widths)
                   GestureDetector(
