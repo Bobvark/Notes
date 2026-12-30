@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tool/native_strings.dart. -->
 <resources>
-    <string name="app_name" translatable="false">Anchor Notes</string>
-    <string name="widget_app_name" translatable="false">Anchor</string>
+    <string name="app_name" translatable="false">4Notes</string>
+    <string name="widget_app_name" translatable="false">4Notes</string>
     <string name="widget_notes_name">Notes</string>
     <string name="widget_notes_description">Your notes as cards: all of them, the pinned ones or one tag.</string>
     <string name="widget_note_name">Note</string>
@@ -34,7 +34,7 @@
     <string name="widget_new_note">New note</string>
     <string name="widget_checklist">Checklist</string>
     <string name="widget_untitled">Untitled</string>
-    <string name="widget_open_app">Open Anchor</string>
+    <string name="widget_open_app">Open 4Notes</string>
     <string name="widget_today">Today</string>
     <string name="widget_tomorrow">Tomorrow</string>
     <string name="widget_not_loaded">Your notes will show here</string>

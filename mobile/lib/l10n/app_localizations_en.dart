@@ -11,7 +11,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'Anchor Notes';
+  String get appName => '4Notes';
 
   @override
   String get commonBack => 'Back';
@@ -1032,7 +1032,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsAppNameShort => 'Anchor';
+  String get settingsAppNameShort => '4Notes';
 
   @override
   String get settingsTagline => 'Your thoughts, secured.';

@@ -104,7 +104,7 @@ abstract class AppLocalizations {
   /// The app's name in Android's recent apps, the same as its launcher name.
   ///
   /// In en, this message translates to:
-  /// **'Anchor Notes'**
+  /// **'4Notes'**
   String get appName;
 
   /// Screen reader label of the back arrow in the top bar and the editor toolbar.
@@ -1844,7 +1844,7 @@ abstract class AppLocalizations {
   /// The app’s short name, at the top of the menu and the bottom of Settings.
   ///
   /// In en, this message translates to:
-  /// **'Anchor'**
+  /// **'4Notes'**
   String get settingsAppNameShort;
 
   /// The app’s tagline under its version.
