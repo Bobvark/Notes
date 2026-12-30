@@ -417,7 +417,15 @@ class _AddSheetState extends State<_AddSheet> {
                           name: 'scan.jpg',
                         )),
                       ),
-                      second: const SizedBox.shrink(),
+                      second: _Option(
+                        icon: LucideIcons.fileSearch,
+                        label: 'Extract text',
+                        onTap: () => Navigator.of(context).pop<AddedFile>((
+                          path: '__extract_text__',
+                          mime: 'text/plain',
+                          name: 'extract.txt',
+                        )),
+                      ),
                     ),
                   ],
                 ),

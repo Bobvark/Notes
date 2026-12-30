@@ -759,6 +759,10 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       await _scanDocumentAndOcr();
       return;
     }
+    if (file.path == '__extract_text__') {
+      await _extractTextFromImageOrPdf();
+      return;
+    }
     if (file.path == '__paper_note__') {
       final paperPath = await showSpenCanvasScreen(
         context,
