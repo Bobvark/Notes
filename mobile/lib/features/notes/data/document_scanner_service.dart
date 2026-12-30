@@ -78,6 +78,7 @@ abstract final class DocumentScannerService {
         return recognized.text.trim();
       }
 
+      await pdfrxFlutterInitialize();
       final doc = await PdfDocument.openFile(filePath);
       final buffer = StringBuffer();
       final tempDir = await getTemporaryDirectory();

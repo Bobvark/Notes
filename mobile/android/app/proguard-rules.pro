@@ -4,3 +4,4 @@
 
 # google_mlkit_text_recognition references optional script recognizers.
 -dontwarn com.google.mlkit.vision.text.**
+-keep class com.google.mlkit.** { *; }

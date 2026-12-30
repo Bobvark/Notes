@@ -370,11 +370,17 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         'Extracted text added to note',
         kind: SnackbarKind.success,
       );
-    } catch (e) {
+    } catch (e, stack) {
+      AppLogger.instance.error(
+        LogTags.notes,
+        'Extract text failed',
+        error: e,
+        stackTrace: stack,
+      );
       if (mounted) {
         AppSnackbar.show(
           context,
-          'Could not extract text: $e',
+          'Could not extract text from file',
           kind: SnackbarKind.error,
         );
       }
