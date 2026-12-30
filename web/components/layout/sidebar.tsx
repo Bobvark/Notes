@@ -16,6 +16,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  StickyNote,
   Sun,
   Trash2,
 } from "lucide-react";
@@ -70,6 +71,7 @@ interface SidebarProps {
 
 const PAGES = [
   { href: "/notes", labelKey: "navNotes", icon: NotebookPen },
+  { href: "/notes?tagless=1", label: "Tagless notes", icon: StickyNote },
   { href: "/archive", labelKey: "navArchive", icon: Archive },
   { href: "/trash", labelKey: "navTrash", icon: Trash2 },
 ] as const;
@@ -176,10 +178,13 @@ export function Sidebar({
   const afterTagMenu = React.useRef<(() => void) | null>(null);
 
   const tagId = searchParams?.get("tagId");
+  const isTagless = searchParams.get("tagless") === "1";
   const currentRow =
     pathname === "/notes" && tagId
       ? `tag:${tagId}`
-      : (PAGES.find((p) => pathname === p.href)?.href ?? "");
+      : pathname === "/notes" && isTagless
+        ? "/notes?tagless=1"
+        : (PAGES.find((p) => pathname === p.href)?.href ?? "");
 
   const cachedTag = (id: string) =>
     queryClient.getQueryData<Tag[]>(["tags"])?.find((t) => t.id === id);
@@ -348,26 +353,30 @@ export function Sidebar({
       </Tip>
 
       <nav aria-label={t("navPages")} className="grid gap-px">
-        {PAGES.map(({ href, labelKey, icon: Icon }) => (
-          <Tip
-            key={href}
-            label={t(labelKey)}
-            side="right"
-            isDisabled={!isNarrow}
-            isFocusOnly
-          >
-            <Link
-              href={href}
-              onClick={onNavigate}
-              data-row={href}
-              aria-current={currentRow === href ? "page" : undefined}
-              className={rowClass}
+        {PAGES.map((page) => {
+          const { href, icon: Icon } = page;
+          const label = "labelKey" in page ? t(page.labelKey) : page.label;
+          return (
+            <Tip
+              key={href}
+              label={label}
+              side="right"
+              isDisabled={!isNarrow}
+              isFocusOnly
             >
-              <Icon aria-hidden />
-              <span className={labelClass}>{t(labelKey)}</span>
-            </Link>
-          </Tip>
-        ))}
+              <Link
+                href={href}
+                onClick={onNavigate}
+                data-row={href}
+                aria-current={currentRow === href ? "page" : undefined}
+                className={rowClass}
+              >
+                <Icon aria-hidden />
+                <span className={labelClass}>{label}</span>
+              </Link>
+            </Tip>
+          );
+        })}
       </nav>
 
       <div className="relative mt-3.5 flex h-7.5 items-center gap-1.5 whitespace-nowrap pr-0.5 pl-[11.5px] text-label text-muted-foreground uppercase">

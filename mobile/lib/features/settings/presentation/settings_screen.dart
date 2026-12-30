@@ -16,6 +16,7 @@ import '../../../core/network/connectivity_provider.dart';
 import '../../../core/network/server_address.dart';
 import '../../../core/network/server_config_provider.dart';
 import '../../../core/platform/language_settings.dart';
+import '../../../core/storage/preferences_repository.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/context_extensions.dart';
 import '../../../core/theme/display_density.dart';
@@ -298,7 +299,48 @@ class _EditorSection extends ConsumerWidget {
             value: editor.sortChecklistItems,
             onChanged: controller.setSortChecklistItems,
           ),
+          const _DefaultPageRow(),
         ],
+      ),
+    );
+  }
+}
+
+class _DefaultPageRow extends ConsumerStatefulWidget {
+  const _DefaultPageRow();
+
+  @override
+  ConsumerState<_DefaultPageRow> createState() => _DefaultPageRowState();
+}
+
+class _DefaultPageRowState extends ConsumerState<_DefaultPageRow> {
+  String _defaultFolder = 'notes';
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(preferencesRepositoryProvider).getDefaultNoteFolder().then((v) {
+      if (mounted) setState(() => _defaultFolder = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StackedListTile(
+      label: 'Default page',
+      child: SegmentedControl<String>(
+        semanticLabel: 'Default page',
+        value: _defaultFolder,
+        segments: const [
+          Segment(value: 'notes', label: 'Notes'),
+          Segment(value: 'tagless', label: 'Tagless notes'),
+        ],
+        onChanged: (value) async {
+          setState(() => _defaultFolder = value);
+          await ref
+              .read(preferencesRepositoryProvider)
+              .setDefaultNoteFolder(value);
+        },
       ),
     );
   }

@@ -73,7 +73,7 @@ bool _isArchivedFolded({required bool isOpen, required bool hasOtherNotes}) =>
 VisibleNotes visibleNotes(Ref ref) {
   final folder = ref.watch(noteFolderProvider);
   final source = switch (folder) {
-    NoteFolder.notes => ref.watch(notesProvider),
+    NoteFolder.notes || NoteFolder.tagless => ref.watch(notesProvider),
     NoteFolder.archive => ref.watch(archivedNotesProvider),
     NoteFolder.trash => ref.watch(trashedNotesProvider),
   };
@@ -99,9 +99,13 @@ VisibleNotes visibleNotes(Ref ref) {
   final comparator = noteComparator(options);
   final visible = [
     for (final note in notes)
-      if (matches(note)) note,
+      if ((folder != NoteFolder.tagless || note.tagIds.isEmpty) &&
+          matches(note))
+        note,
   ]..sort(comparator);
-  final groups = folder == NoteFolder.notes && query.isEmpty
+  final groups =
+      (folder == NoteFolder.notes || folder == NoteFolder.tagless) &&
+          query.isEmpty
       ? _pinnedFirst(visible)
       : [NoteGroup(NoteGroupKind.all, visible)];
 

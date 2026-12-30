@@ -3,6 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { RadioCards } from "@/components/ui/radio-cards";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import {
+  type DefaultLandingPage,
+  usePreferencesStore,
+} from "@/features/preferences";
 import { LanguageMenu } from "@/i18n/language-menu";
 import { LOCALES } from "@/i18n/locales";
 import { switchTheme } from "@/lib/theme";
@@ -32,6 +37,10 @@ const hasLanguages = LOCALES.length > 1;
 export function AppearanceSection() {
   const t = useTranslations();
   const { theme = "system", setTheme } = useTheme();
+  const defaultLandingPage = usePreferencesStore(
+    (s) => s.notes.defaultLandingPage ?? "notes",
+  );
+  const setNotesPreference = usePreferencesStore((s) => s.setNotesPreference);
   const frameClass =
     "relative mb-2 h-16 overflow-hidden rounded-md shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--border)_80%,transparent)]";
   return (
@@ -91,6 +100,23 @@ export function AppearanceSection() {
           <LanguageMenu placement="settings" />
         </Row>
       )}
+      <Row>
+        <RowText
+          title="Default page"
+          text="Choose which page opens when you visit Anchor"
+        />
+        <SegmentedControl<DefaultLandingPage>
+          aria-label="Default page"
+          value={defaultLandingPage}
+          onValueChange={(value) =>
+            setNotesPreference("defaultLandingPage", value)
+          }
+          options={[
+            { value: "notes", label: "Notes" },
+            { value: "tagless", label: "Tagless notes" },
+          ]}
+        />
+      </Row>
     </Section>
   );
 }

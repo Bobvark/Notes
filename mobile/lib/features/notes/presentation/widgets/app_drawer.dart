@@ -184,6 +184,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           onTap: () => _openFolder(NoteFolder.notes),
                         ),
                         _Item(
+                          key: _key('tagless'),
+                          icon: LucideIcons.stickyNote,
+                          label: 'Tagless notes',
+                          count: notes.where((n) => n.tagIds.isEmpty).length,
+                          isCurrent: current == 'tagless',
+                          onTap: () => _openFolder(NoteFolder.tagless),
+                        ),
+                        _Item(
                           key: _key('archive'),
                           icon: LucideIcons.archive,
                           label: context.l10n.navArchive,

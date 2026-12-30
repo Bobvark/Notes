@@ -99,12 +99,26 @@ const UNDOABLE_ACTIONS = {
 type NoteActionKind = keyof typeof UNDOABLE_ACTIONS | "trash";
 
 export default function NotesPage() {
-  const tagId = useSearchParams().get("tagId");
-  // Next keeps the page mounted when only the tag changes.
-  return <NotesView key={tagId ?? ""} tagId={tagId} />;
+  const searchParams = useSearchParams();
+  const tagId = searchParams.get("tagId");
+  const isTagless = searchParams.get("tagless") === "1" && !tagId;
+  // Next keeps the page mounted when only the tag or filter changes.
+  return (
+    <NotesView
+      key={isTagless ? "tagless" : (tagId ?? "")}
+      tagId={tagId}
+      isTagless={isTagless}
+    />
+  );
 }
 
-function NotesView({ tagId }: { tagId: string | null }) {
+function NotesView({
+  tagId,
+  isTagless,
+}: {
+  tagId: string | null;
+  isTagless: boolean;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -122,7 +136,14 @@ function NotesView({ tagId }: { tagId: string | null }) {
     queryKey: ["notes", tagId],
     queryFn: () => getNotes({ tagId: tagId || undefined }),
   });
-  const notes = data ?? NO_NOTES;
+  const rawNotes = data ?? NO_NOTES;
+  const notes = React.useMemo(
+    () =>
+      isTagless
+        ? rawNotes.filter((n) => !n.tagIds || n.tagIds.length === 0)
+        : rawNotes,
+    [rawNotes, isTagless],
+  );
   const loadFailed = isError && !data;
 
   const archived = useArchivedNotes(tagId, notes);
@@ -266,6 +287,8 @@ function NotesView({ tagId }: { tagId: string | null }) {
         </IconButton>
       </Tip>
     </div>
+  ) : isTagless ? (
+    <PageTitle count={count}>{"Tagless notes"}</PageTitle>
   ) : (
     <PageTitle count={count}>{t("notesTitle")}</PageTitle>
   );

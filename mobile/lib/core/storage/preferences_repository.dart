@@ -44,6 +44,14 @@ class PreferencesRepository {
   Future<void> setOpenArchivedTags(List<String> tagIds) =>
       _writeIds(StorageKeys.openArchivedTags, tagIds);
 
+  Future<String> getDefaultNoteFolder() async {
+    final value = await _storage.read(key: StorageKeys.defaultNoteFolder);
+    return value == 'tagless' ? 'tagless' : 'notes';
+  }
+
+  Future<void> setDefaultNoteFolder(String folder) =>
+      _storage.write(key: StorageKeys.defaultNoteFolder, value: folder);
+
   Future<List<String>> _readIds(String key) async {
     final value = await _storage.read(key: key);
     if (value == null) return const [];

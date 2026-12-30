@@ -4,6 +4,7 @@ import { persist } from "zustand/middleware";
 export type ViewMode = "masonry" | "grid" | "list";
 export type SortBy = "updatedAt" | "createdAt" | "title";
 export type SortOrder = "asc" | "desc";
+export type DefaultLandingPage = "notes" | "tagless";
 
 interface UIPreferences {
   sidebarCollapsed: boolean;
@@ -14,6 +15,7 @@ interface NotesPreferences {
   sortBy: SortBy;
   sortOrder: SortOrder;
   openArchivedTagIds: string[];
+  defaultLandingPage: DefaultLandingPage;
 }
 
 interface EditorPreferences {
@@ -50,6 +52,7 @@ const defaultNotesPreferences: NotesPreferences = {
   sortBy: "updatedAt",
   sortOrder: "desc",
   openArchivedTagIds: [],
+  defaultLandingPage: "notes",
 };
 
 const defaultEditorPreferences: EditorPreferences = {

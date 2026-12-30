@@ -420,8 +420,14 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
             onStartSearch: () => setState(() => _searching = true),
             onQuery: (q) => ref.read(searchQueryProvider.notifier).set(q),
             onCancel: _endSearch,
-            onNewNote: folder == NoteFolder.notes ? _newNote : null,
-            onPaperNote: folder == NoteFolder.notes ? _quickPaperNote : null,
+            onNewNote:
+                (folder == NoteFolder.notes || folder == NoteFolder.tagless)
+                ? _newNote
+                : null,
+            onPaperNote:
+                (folder == NoteFolder.notes || folder == NoteFolder.tagless)
+                ? _quickPaperNote
+                : null,
             newNoteKey: CardRegistry.newNoteButton,
           ),
         ),
@@ -590,6 +596,29 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
         kind: EmptyStateKind.trash,
         title: l10n.trashEmptyStateTitle,
         message: l10n.trashEmpty(trashDays),
+      ),
+      NoteFolder.tagless => AppEmptyState(
+        title: 'No tagless notes',
+        message: 'Notes without tags appear here.',
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            AppButton(
+              label: l10n.noteNew,
+              icon: LucideIcons.plus,
+              isExpanded: false,
+              onPressed: _newNote,
+            ),
+            AppButton(
+              label: 'Paper Note',
+              icon: LucideIcons.penTool,
+              isExpanded: false,
+              onPressed: _quickPaperNote,
+            ),
+          ],
+        ),
       ),
       NoteFolder.notes => AppEmptyState(
         title: tag != null
