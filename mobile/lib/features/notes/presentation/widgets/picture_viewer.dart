@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gal/gal.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/motion/haptics.dart';
@@ -35,6 +38,8 @@ Future<void> showPictureViewer(
   required bool Function(NoteAttachment) canDelete,
   required ValueChanged<NoteAttachment> onDelete,
   Future<void> Function(String annotatedPath)? onMarkupSaved,
+  Future<void> Function(NoteAttachment attachment, String rotatedPath)?
+  onRotatedSaved,
 }) {
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
@@ -51,6 +56,7 @@ Future<void> showPictureViewer(
         canDelete: canDelete,
         onDelete: onDelete,
         onMarkupSaved: onMarkupSaved,
+        onRotatedSaved: onRotatedSaved,
       ),
       transitionsBuilder: (_, animation, _, child) => child,
     ),
@@ -65,6 +71,7 @@ class _Viewer extends ConsumerStatefulWidget {
     required this.canDelete,
     required this.onDelete,
     this.onMarkupSaved,
+    this.onRotatedSaved,
   });
 
   final String noteId;
@@ -73,6 +80,8 @@ class _Viewer extends ConsumerStatefulWidget {
   final bool Function(NoteAttachment) canDelete;
   final ValueChanged<NoteAttachment> onDelete;
   final Future<void> Function(String annotatedPath)? onMarkupSaved;
+  final Future<void> Function(NoteAttachment attachment, String rotatedPath)?
+  onRotatedSaved;
 
   @override
   ConsumerState<_Viewer> createState() => _ViewerState();
@@ -91,6 +100,8 @@ class _ViewerState extends ConsumerState<_Viewer>
   final Map<String, TransformationController> _zoom = {};
   bool _isImmersive = false;
   bool _zoomed = false;
+  int _quarterTurns = 0;
+  bool _savingRotation = false;
 
   /// The pull down, in pixels.
   late final AnimationController _pull = AnimationController.unbounded(
@@ -282,6 +293,53 @@ class _ViewerState extends ConsumerState<_Viewer>
     }
   }
 
+  Future<void> _saveRotated() async {
+    final file = _files[_current.id];
+    final turns = _quarterTurns % 4;
+    if (file == null || turns == 0 || widget.onRotatedSaved == null) return;
+    if (_savingRotation) return;
+    setState(() => _savingRotation = true);
+    try {
+      final bytes = await File(file).readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final src = frame.image;
+      final outW = turns.isOdd ? src.height : src.width;
+      final outH = turns.isOdd ? src.width : src.height;
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(
+        recorder,
+        Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+      );
+      canvas.translate(outW / 2, outH / 2);
+      canvas.rotate(turns * math.pi / 2);
+      canvas.translate(-src.width / 2, -src.height / 2);
+      canvas.drawImage(src, Offset.zero, Paint());
+      final picture = recorder.endRecording();
+      final outImg = await picture.toImage(outW, outH);
+      final data = await outImg.toByteData(format: ui.ImageByteFormat.png);
+      src.dispose();
+      outImg.dispose();
+      picture.dispose();
+      if (data == null) return;
+
+      final dir = await getTemporaryDirectory();
+      final outPath = p.join(
+        dir.path,
+        'rotated_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await File(outPath).writeAsBytes(data.buffer.asUint8List());
+      await widget.onRotatedSaved!(_current, outPath);
+      if (mounted) {
+        Haptics.success();
+        _close();
+      }
+    } finally {
+      if (mounted) setState(() => _savingRotation = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(isOnlineProvider, (wasOnline, isOnline) {
@@ -328,7 +386,10 @@ class _ViewerState extends ConsumerState<_Viewer>
                   itemCount: count,
                   onPageChanged: (i) {
                     Haptics.selection();
-                    setState(() => _index = i);
+                    setState(() {
+                      _index = i;
+                      _quarterTurns = 0;
+                    });
                     _fetch(i);
                     if (i > 0) _fetch(i - 1);
                     if (i < count - 1) _fetch(i + 1);
@@ -375,14 +436,20 @@ class _ViewerState extends ConsumerState<_Viewer>
                             panEnabled: _zoomed,
                             child: Center(
                               child: AspectRatio(
-                                aspectRatio: shape,
+                                aspectRatio: (i == _index && _quarterTurns.isOdd)
+                                    ? 1 / shape
+                                    : shape,
                                 child: Semantics(
                                   container: true,
                                   image: true,
                                   label: attachment.originalFilename,
                                   child: Hero(
                                     tag: 'picture-${attachment.id}',
-                                    child: _Picture(file: file),
+                                    child: RotatedBox(
+                                      quarterTurns:
+                                          i == _index ? _quarterTurns : 0,
+                                      child: _Picture(file: file),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -479,6 +546,27 @@ class _ViewerState extends ConsumerState<_Viewer>
                         color: ink,
                         onPressed: _save,
                       ),
+                      BarButton(
+                        icon: LucideIcons.rotateCw,
+                        label: 'Rotate',
+                        color: ink,
+                        onPressed: hasPicture
+                            ? () {
+                                Haptics.selection();
+                                setState(
+                                  () => _quarterTurns = (_quarterTurns + 1) % 4,
+                                );
+                              }
+                            : null,
+                      ),
+                      if (_quarterTurns % 4 != 0 &&
+                          widget.onRotatedSaved != null)
+                        BarButton(
+                          icon: LucideIcons.check,
+                          label: 'Save rotation',
+                          color: ink,
+                          onPressed: _savingRotation ? null : _saveRotated,
+                        ),
                       if (widget.onMarkupSaved != null)
                         BarButton(
                           icon: LucideIcons.penTool,

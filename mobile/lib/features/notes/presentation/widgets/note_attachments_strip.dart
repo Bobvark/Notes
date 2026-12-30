@@ -148,6 +148,21 @@ class _NoteAttachmentsStripState extends ConsumerState<NoteAttachmentsStrip> {
               'markup_${DateTime.now().millisecondsSinceEpoch}.png',
             )
           : null,
+      onRotatedSaved: widget.canEdit
+          ? (attachment, rotatedPath) async {
+              await ref
+                  .read(noteAttachmentsRepositoryProvider)
+                  .replaceAttachment(
+                    widget.noteId,
+                    attachment.id,
+                    rotatedPath,
+                    'image/png',
+                    attachment.originalFilename.endsWith('.png')
+                        ? attachment.originalFilename
+                        : '${attachment.originalFilename}.png',
+                  );
+            }
+          : null,
     );
   }
 

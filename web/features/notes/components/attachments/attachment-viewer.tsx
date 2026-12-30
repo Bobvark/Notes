@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CircleAlert,
   Download,
+  RotateCw,
   Trash2,
   X,
 } from "lucide-react";
@@ -39,6 +40,10 @@ export function Viewer({
   if (id && id !== last) setLast(id);
   const index = pictures.findIndex((x) => x.id === (id ?? last));
   const picture = pictures[index];
+  const [rotation, setRotation] = React.useState(0);
+  React.useEffect(() => {
+    setRotation(0);
+  }, [picture?.id]);
   const { blobUrl, error, retry } = useAttachmentBlob(
     noteId,
     picture?.id ?? "",
@@ -76,6 +81,8 @@ export function Viewer({
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft") go(-1);
               else if (e.key === "ArrowRight") go(1);
+              else if (e.key === "r" || e.key === "R")
+                setRotation((r) => (r + 90) % 360);
             }}
           >
             <div className="vw-top">
@@ -91,6 +98,15 @@ export function Viewer({
                 </div>
               </div>
               <div className="vw-actions">
+                <button
+                  type="button"
+                  aria-label="Rotate"
+                  onClick={() => setRotation((r) => (r + 90) % 360)}
+                  disabled={!blobUrl}
+                >
+                  <RotateCw aria-hidden />
+                  <span className="vw-lbl">Rotate</span>
+                </button>
                 <button
                   type="button"
                   aria-label={t("attachmentDownload")}
@@ -159,6 +175,10 @@ export function Viewer({
                     key={picture.id}
                     src={blobUrl}
                     alt={picture.originalFilename}
+                    style={{
+                      transform: rotation ? `rotate(${rotation}deg)` : undefined,
+                      transition: "transform 180ms ease",
+                    }}
                   />
                 ) : (
                   <div className="vw-wait" />
