@@ -29,6 +29,7 @@ enum EditorTool {
   checklist(LucideIcons.listChecks),
   bullet(LucideIcons.list),
   add(LucideIcons.imagePlus),
+  extractText(LucideIcons.scanText),
   outdent(LucideIcons.indentDecrease),
   indent(LucideIcons.indentIncrease),
   bold(LucideIcons.bold),
@@ -61,6 +62,7 @@ enum EditorTool {
     EditorTool.checklist => l10n.lineChecklist,
     EditorTool.bullet => l10n.lineBullet,
     EditorTool.add => l10n.attachmentAddLabel,
+    EditorTool.extractText => 'Extract text',
     EditorTool.outdent => l10n.toolOutdent,
     EditorTool.indent => l10n.toolIndent,
     EditorTool.bold => l10n.toolBold,
@@ -136,6 +138,7 @@ EditorToolbarMode toolbarModeOf({
       EditorTool.checklist,
       EditorTool.bullet,
       EditorTool.add,
+      EditorTool.extractText,
     ],
     EditorToolbarMode.list => const [
       EditorTool.styles,

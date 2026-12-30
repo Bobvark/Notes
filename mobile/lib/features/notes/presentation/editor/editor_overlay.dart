@@ -38,6 +38,7 @@ class EditorOverlay extends StatelessWidget {
     required this.isTitleFocused,
     required this.titleHistory,
     required this.onAddAttachment,
+    this.onExtractText,
   });
 
   final EditorOverlayController controller;
@@ -53,6 +54,7 @@ class EditorOverlay extends StatelessWidget {
   final UndoHistoryController titleHistory;
 
   final VoidCallback onAddAttachment;
+  final VoidCallback? onExtractText;
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +153,8 @@ class EditorOverlay extends StatelessWidget {
         }
       case EditorTool.add:
         onAddAttachment();
+      case EditorTool.extractText:
+        onExtractText?.call();
       case EditorTool.outdent:
         controller.indentBy(-1);
       case EditorTool.indent:

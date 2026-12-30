@@ -26,6 +26,8 @@ class NoteBar extends StatelessWidget {
     required this.onBackground,
     required this.onReminder,
     required this.onMore,
+    this.isFullScreen = false,
+    this.onToggleFullScreen,
   });
 
   final NoteAppearance appearance;
@@ -41,6 +43,8 @@ class NoteBar extends StatelessWidget {
 
   /// Null while the note is new and has nothing to act on yet.
   final VoidCallback? onMore;
+  final bool isFullScreen;
+  final VoidCallback? onToggleFullScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +68,12 @@ class NoteBar extends StatelessWidget {
             icon: LucideIcons.palette,
             label: context.l10n.noteBackground,
             onPressed: onBackground,
+          ),
+        if (onToggleFullScreen != null)
+          BarButton(
+            icon: isFullScreen ? LucideIcons.minimize2 : LucideIcons.maximize2,
+            label: isFullScreen ? 'Exit full screen' : 'Full screen',
+            onPressed: onToggleFullScreen,
           ),
         _ReminderButton(reminder: reminder, onPressed: onReminder),
         BarButton(

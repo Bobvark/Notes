@@ -17,6 +17,7 @@ import {
   Quote,
   Redo2,
   RemoveFormatting,
+  ScanText,
   SquareCode,
   Strikethrough,
   Underline,
@@ -25,9 +26,11 @@ import {
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toast } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { useRovingFocus } from "@/lib/hooks/use-roving-focus";
 import { isMac } from "@/lib/platform";
+import { extractTextFromFile } from "../../extract-text";
 import type { QuillInstance } from "../../quill";
 import {
   applyListIndent,
@@ -122,6 +125,8 @@ export function QuillToolbar({
   const [canClear, setCanClear] = useState(false);
   const formatting = useRovingFocus<HTMLDivElement>();
   const colors = useRovingFocus<HTMLDivElement>();
+  const extractInputRef = useRef<HTMLInputElement>(null);
+  const [extracting, setExtracting] = useState(false);
   // Set when a key press opens or closes the phone colors.
   const focusAfterSwitch = useRef(false);
 
@@ -399,6 +404,44 @@ export function QuillToolbar({
       )}
       {onAddAttachment &&
         toolButton(t("editorAddAttachment"), <ImagePlus />, onAddAttachment)}
+      <input
+        ref={extractInputRef}
+        type="file"
+        accept="image/*,application/pdf,.pdf"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file || extracting) return;
+          setExtracting(true);
+          toast.info("Extracting text…");
+          try {
+            const text = await extractTextFromFile(file);
+            if (!text) {
+              toast.info("No text found in file");
+              return;
+            }
+            const target = getQuill();
+            if (target) {
+              const sel = target.getSelection(true);
+              const at = sel ? sel.index : Math.max(0, target.getLength() - 1);
+              const prefix = at > 0 ? "\n" : "";
+              target.insertText(at, `${prefix}${text}\n`, "user");
+              toast.success("Extracted text added to note");
+            }
+          } catch {
+            toast.error("Could not extract text from file");
+          } finally {
+            setExtracting(false);
+          }
+        }}
+      />
+      {toolButton(
+        "Extract text from image or PDF",
+        <ScanText />,
+        () => extractInputRef.current?.click(),
+        { disabled: extracting },
+      )}
     </div>
   );
 }

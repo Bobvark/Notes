@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router/app_routes.dart';
@@ -76,6 +78,8 @@ class NoteEditScreen extends ConsumerStatefulWidget {
     this.tagId,
     this.copiedFromId,
     this.onCloseEmbedded,
+    this.isFullScreen = false,
+    this.onToggleFullScreen,
   });
 
   final String? noteId;
@@ -95,6 +99,8 @@ class NoteEditScreen extends ConsumerStatefulWidget {
 
   /// When non-null, this screen is embedded in a foldable two-pane layout.
   final VoidCallback? onCloseEmbedded;
+  final bool isFullScreen;
+  final VoidCallback? onToggleFullScreen;
 
   @override
   ConsumerState<NoteEditScreen> createState() => _NoteEditScreenState();
@@ -259,6 +265,116 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
         AppSnackbar.show(
           context,
           l10n.attachmentPictureAddFailed,
+          kind: SnackbarKind.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _extractTextFromImageOrPdf() async {
+    if (_isReadOnly) return;
+    String? targetPath;
+    bool isPdf = false;
+
+    final noteId = _draft.noteId;
+    final existing = noteId == null
+        ? const <NoteAttachment>[]
+        : await ref
+            .read(noteAttachmentsRepositoryProvider)
+            .watchAttachments(noteId)
+            .first;
+    final candidates = [
+      for (final a in existing)
+        if (a.isImage || a.isPdf) a,
+    ];
+
+    if (candidates.isNotEmpty && mounted) {
+      final picked = await showModalBottomSheet<({String path, bool isPdf})>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(
+                title: Text(
+                  'Extract text from',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              for (final item in candidates)
+                ListTile(
+                  leading: Icon(
+                    item.isPdf ? LucideIcons.fileText : LucideIcons.image,
+                  ),
+                  title: Text(
+                    item.originalFilename,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () async {
+                    final local = await ref.read(
+                      attachmentFileProvider(attachmentFileKeyOf(item)).future,
+                    );
+                    if (ctx.mounted) {
+                      Navigator.of(ctx).pop(
+                        local == null
+                            ? null
+                            : (path: local, isPdf: item.isPdf),
+                      );
+                    }
+                  },
+                ),
+              ListTile(
+                leading: const Icon(LucideIcons.folderOpen),
+                title: const Text('Pick image or PDF from phone…'),
+                onTap: () => Navigator.of(
+                  ctx,
+                ).pop((path: '__pick_file__', isPdf: false)),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (picked == null || !mounted) return;
+      if (picked.path != '__pick_file__') {
+        targetPath = picked.path;
+        isPdf = picked.isPdf;
+      }
+    }
+
+    if (targetPath == null) {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (file?.path == null || !mounted) return;
+      targetPath = file!.path!;
+      isPdf = targetPath.toLowerCase().endsWith('.pdf');
+    }
+
+    if (!mounted) return;
+    AppSnackbar.show(context, 'Extracting text…');
+    try {
+      final text = await DocumentScannerService.extractTextFromFile(
+        targetPath,
+        isPdf: isPdf,
+      );
+      if (!mounted) return;
+      if (text.isEmpty) {
+        AppSnackbar.show(context, 'No text found in file');
+        return;
+      }
+      _editor?.appendText(text);
+      AppSnackbar.show(
+        context,
+        'Extracted text added to note',
+        kind: SnackbarKind.success,
+      );
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.show(
+          context,
+          'Could not extract text: $e',
           kind: SnackbarKind.error,
         );
       }
@@ -822,6 +938,8 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
       onBackground: _showBackground,
       onReminder: _showReminder,
       onMore: isNew ? null : _showMore,
+      isFullScreen: widget.isFullScreen,
+      onToggleFullScreen: widget.onToggleFullScreen,
     );
 
     final content = Column(
@@ -1067,10 +1185,11 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen>
                 palette: palette,
                 hasToolbar: !_isReadOnly && _draft.isLoaded,
                 canEdit: !_isReadOnly,
-                isWriting: writing,
+                isWriting: writing || widget.isFullScreen,
                 isTitleFocused: _titleFocus.hasFocus,
                 titleHistory: _titleHistory,
                 onAddAttachment: _showAdd,
+                onExtractText: _extractTextFromImageOrPdf,
               ),
             ),
             if (_isReadOnly && note != null && !note.isDeleted)

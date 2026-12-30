@@ -68,6 +68,7 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
   bool _searching = false;
   Note? _selectedNote;
   bool _creatingInPane = false;
+  bool _fullScreenEditor = false;
   int _newPaneSerial = 0;
 
   NoteSelection get _selection => NoteSelection(ref);
@@ -484,8 +485,12 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
         if (_drawerKey.currentState?.isCovered ?? false) return;
         if (isTwoPane && (_selectedNote != null || _creatingInPane)) {
           setState(() {
-            _selectedNote = null;
-            _creatingInPane = false;
+            if (_fullScreenEditor) {
+              _fullScreenEditor = false;
+            } else {
+              _selectedNote = null;
+              _creatingInPane = false;
+            }
           });
           return;
         }
@@ -497,25 +502,27 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
       child: isTwoPane
           ? Row(
               children: [
-                AppDrawer(
-                  embedded: true,
-                  onClose: () {},
-                  onOpenSettings: _openSettings,
-                  onOpenList: () {
-                    if (_searching) _endSearch();
-                  },
-                ),
-                Expanded(
-                  flex: 44,
-                  child: NotificationListener<ScrollUpdateNotification>(
-                    onNotification: _onScroll,
-                    child: page,
+                if (!_fullScreenEditor) ...[
+                  AppDrawer(
+                    embedded: true,
+                    onClose: () {},
+                    onOpenSettings: _openSettings,
+                    onOpenList: () {
+                      if (_searching) _endSearch();
+                    },
                   ),
-                ),
-                Container(
-                  width: hingeWidth,
-                  color: context.anchor.appText.withValues(alpha: 0.08),
-                ),
+                  Expanded(
+                    flex: 44,
+                    child: NotificationListener<ScrollUpdateNotification>(
+                      onNotification: _onScroll,
+                      child: page,
+                    ),
+                  ),
+                  Container(
+                    width: hingeWidth,
+                    color: context.anchor.appText.withValues(alpha: 0.08),
+                  ),
+                ],
                 Expanded(
                   flex: 56,
                   child: (_selectedNote != null || _creatingInPane)
@@ -525,7 +532,12 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
                           ),
                           noteId: _selectedNote?.id,
                           note: _selectedNote,
+                          isFullScreen: _fullScreenEditor,
+                          onToggleFullScreen: () => setState(
+                            () => _fullScreenEditor = !_fullScreenEditor,
+                          ),
                           onCloseEmbedded: () => setState(() {
+                            _fullScreenEditor = false;
                             _selectedNote = null;
                             _creatingInPane = false;
                           }),
