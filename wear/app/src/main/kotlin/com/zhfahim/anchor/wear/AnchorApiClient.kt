@@ -67,12 +67,21 @@ class AnchorApiClient(context: Context) {
                 client.newCall(req).execute().use { res ->
                     val raw = res.body?.string().orEmpty()
                     if (!res.isSuccessful) {
-                        throw IllegalStateException("Login failed (${res.code})")
+                        val msg = try {
+                            JSONObject(raw).optString("message", "").ifBlank { "HTTP ${res.code}" }
+                        } catch (_: Exception) {
+                            "HTTP ${res.code}"
+                        }
+                        throw IllegalStateException("Login failed: $msg")
                     }
                     val json = JSONObject(raw)
                     serverUrl = base
-                    accessToken = json.getString("accessToken")
-                    refreshToken = json.optString("refreshToken", null)
+                    accessToken = json.optString("access_token").ifBlank {
+                        json.getString("accessToken")
+                    }
+                    refreshToken = json.optString("refresh_token")
+                        .ifBlank { json.optString("refreshToken", "") }
+                        .ifBlank { null }
                 }
             }
         }
@@ -184,14 +193,17 @@ class AnchorApiClient(context: Context) {
     private fun tryRefresh(): Boolean {
         val rt = refreshToken ?: return false
         return try {
-            val body = JSONObject().put("refreshToken", rt).toString()
+            val body = JSONObject().put("refresh_token", rt).toString()
                 .toRequestBody("application/json".toMediaType())
             val req = Request.Builder().url("$serverUrl/api/auth/refresh").post(body).build()
             client.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) return false
                 val json = JSONObject(res.body?.string().orEmpty())
-                accessToken = json.getString("accessToken")
-                refreshToken = json.optString("refreshToken", rt)
+                accessToken = json.optString("access_token").ifBlank {
+                    json.getString("accessToken")
+                }
+                refreshToken = json.optString("refresh_token")
+                    .ifBlank { json.optString("refreshToken", rt) }
                 true
             }
         } catch (_: Exception) {

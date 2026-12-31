@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -539,13 +542,29 @@ private fun LoginScreen(
                 Text("4Notes Sign In", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
             }
             item {
-                WearField("Server URL", url, onValueChange = { url = it })
+                WearField(
+                    label = "Server URL",
+                    value = url,
+                    keyboardType = KeyboardType.Uri,
+                    onValueChange = { url = it },
+                )
             }
             item {
-                WearField("Email", email, onValueChange = { email = it })
+                WearField(
+                    label = "Email",
+                    value = email,
+                    keyboardType = KeyboardType.Email,
+                    onValueChange = { email = it },
+                )
             }
             item {
-                WearField("Password", password, isPassword = true, onValueChange = { password = it })
+                WearField(
+                    label = "Password",
+                    value = password,
+                    isPassword = true,
+                    keyboardType = KeyboardType.Password,
+                    onValueChange = { password = it },
+                )
             }
             if (err != null) {
                 item { Text(err!!, color = Color(0xFFFF6B6B), fontSize = 11.sp) }
@@ -575,6 +594,7 @@ private fun WearField(
     label: String,
     value: String,
     isPassword: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
     onValueChange: (String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -591,6 +611,11 @@ private fun WearField(
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
                 cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = keyboardType,
+                ),
                 visualTransformation = if (isPassword) {
                     PasswordVisualTransformation()
                 } else {
